@@ -1,0 +1,4 @@
+# Copia este archivo como .dev.vars para probar la función en local con «npx wrangler pages dev».
+# .dev.vars está en .gitignore: nunca subas tus claves al repositorio.
+SAFE_BROWSING_API_KEY=
+URLHAUS_AUTH_KEY=

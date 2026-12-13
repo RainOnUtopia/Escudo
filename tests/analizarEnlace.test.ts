@@ -1,0 +1,157 @@
+import { describe, expect, it } from 'vitest';
+import { analizarEnlace, distancia, normalizar } from '../src/lib/enlaces/analizarEnlace';
+import { extraerEnlaces } from '../src/lib/enlaces/extraerEnlaces';
+import { combinarInforme } from '../src/lib/enlaces/combinarInforme';
+
+function ids(entrada: string): string[] {
+  return analizarEnlace(entrada)?.senales.map((s) => s.id) ?? [];
+}
+
+describe('normalizar', () => {
+  it('añade https:// si falta', () => {
+    expect(normalizar('www.renfe.com')?.href).toBe('https://www.renfe.com/');
+  });
+  it('rechaza lo que no es una dirección web', () => {
+    expect(normalizar('javascript:alert(1)')).toBeNull();
+    expect(normalizar('hola que tal')).toBeNull();
+    expect(normalizar('localhost')).toBeNull();
+  });
+  it('quita la puntuación final de una frase', () => {
+    expect(normalizar('correos.es.')?.hostname).toBe('correos.es');
+  });
+});
+
+describe('webs oficiales', () => {
+  it.each([
+    'https://www.correos.es/es/es/particulares',
+    'www.renfe.com',
+    'https://sede.agenciatributaria.gob.es/',
+    'https://www.bbva.es',
+    'amazon.es/gp/css/order-history',
+  ])('%s sale en verde y se reconoce como oficial', (enlace) => {
+    const r = analizarEnlace(enlace)!;
+    expect(r.veredicto).toBe('verde');
+    expect(r.comprobaciones.map((c) => c.id)).toContain('oficial');
+  });
+});
+
+describe('estafas típicas', () => {
+  it('detecta la suplantación de Correos con un dominio falso', () => {
+    const r = analizarEnlace('correos-envios-es.info/pago')!;
+    expect(r.veredicto).toBe('rojo');
+    expect(ids('correos-envios-es.info/pago')).toContain('suplantacion');
+    expect(r.senales[0]!.titulo).toContain('Correos');
+  });
+
+  it('detecta la marca escondida en un subdominio', () => {
+    expect(analizarEnlace('https://bbva.seguridad-clientes.top/login')!.veredicto).toBe('rojo');
+  });
+
+  it('detecta imitaciones con una letra cambiada', () => {
+    expect(ids('https://paypa1.com/signin')).toContain('imitacion');
+    expect(ids('https://arnazon.es')).toContain('imitacion');
+    expect(ids('https://netfiix-pagos.com')).toContain('imitacion');
+  });
+
+  it('marca en rojo las direcciones numéricas', () => {
+    expect(analizarEnlace('http://192.168.10.5/banco')!.veredicto).toBe('rojo');
+  });
+
+  it('marca en rojo el truco de la arroba', () => {
+    expect(ids('https://www.caixabank.es@estafa.example.com')).toContain('arroba');
+  });
+
+  it('marca en rojo las letras de otros alfabetos', () => {
+    // «аpple.com» con «а» cirílica.
+    expect(ids('https://аpple.com')).toContain('alfabeto');
+  });
+
+  it('marca en rojo la descarga de apps fuera de la tienda', () => {
+    expect(analizarEnlace('https://actualiza-movil.com/seguridad.apk')!.veredicto).toBe('rojo');
+  });
+});
+
+describe('casos dudosos (ámbar)', () => {
+  it('avisa de los enlaces acortados', () => {
+    const r = analizarEnlace('https://bit.ly/3abcXYZ')!;
+    expect(r.veredicto).toBe('ambar');
+    expect(r.senales[0]!.id).toBe('acortador');
+  });
+
+  it('suma varias señales débiles', () => {
+    expect(analizarEnlace('http://ofertas-moviles-baratos.xyz')!.veredicto).toBe('ambar');
+  });
+
+  it('no confunde palabras normales con marcas', () => {
+    expect(ids('https://apply-now.com')).not.toContain('imitacion');
+    expect(analizarEnlace('https://login.microsoftonline.com')!.veredicto).toBe('verde');
+  });
+
+  it('detecta disfraces exactos en marcas cortas', () => {
+    expect(ids('https://app1e.com')).toContain('imitacion');
+  });
+
+  it('una sola señal débil no basta para el ámbar', () => {
+    expect(analizarEnlace('http://www.ejemplo-tienda.com')!.veredicto).toBe('verde');
+  });
+});
+
+describe('extraerEnlaces', () => {
+  it('saca el enlace de un SMS sin confundir precios ni horas', () => {
+    const sms =
+      'Correos: su paquete está retenido. Pague 1,99 € antes de las 23.59 de hoy en correos-envios-es.info/pago.';
+    expect(extraerEnlaces(sms)).toEqual(['correos-envios-es.info/pago']);
+  });
+
+  it('encuentra varios enlaces y quita duplicados', () => {
+    expect(extraerEnlaces('Mira https://bit.ly/x y https://bit.ly/x o www.renfe.com')).toEqual([
+      'https://bit.ly/x',
+      'www.renfe.com',
+    ]);
+  });
+
+  it('devuelve una lista vacía si no hay enlaces', () => {
+    expect(extraerEnlaces('Hola mamá, he cambiado de número')).toEqual([]);
+  });
+});
+
+describe('combinarInforme', () => {
+  const ahora = new Date('2026-12-13T12:00:00Z');
+
+  it('pasa a rojo si Google o URLhaus la marcan', () => {
+    const local = analizarEnlace('https://ejemplo-normal.com')!;
+    const r = combinarInforme(local, { safeBrowsing: 'peligroso', urlhaus: 'limpio', dominioCreado: null }, ahora);
+    expect(r.veredicto).toBe('rojo');
+    expect(r.senales[0]!.id).toBe('safe-browsing');
+    expect(r.comprobaciones.map((c) => c.id)).not.toContain('listas');
+  });
+
+  it('marca en rojo un dominio creado hace pocos días', () => {
+    const local = analizarEnlace('https://tienda-zapatillas.com')!;
+    const r = combinarInforme(local, { safeBrowsing: 'limpio', urlhaus: 'limpio', dominioCreado: '2026-12-05T00:00:00Z' }, ahora);
+    expect(r.veredicto).toBe('rojo');
+    expect(r.senales.map((s) => s.id)).toContain('dominio-nuevo');
+  });
+
+  it('añade comprobaciones positivas cuando todo está bien', () => {
+    const local = analizarEnlace('https://www.renfe.com')!;
+    const r = combinarInforme(local, { safeBrowsing: 'limpio', urlhaus: 'limpio', dominioCreado: '1999-03-01T00:00:00Z' }, ahora);
+    expect(r.veredicto).toBe('verde');
+    expect(r.comprobaciones.map((c) => c.id)).toEqual(['oficial', 'listas', 'antiguedad']);
+  });
+
+  it('no cambia nada si el servidor no tiene claves configuradas', () => {
+    const local = analizarEnlace('https://bit.ly/abc')!;
+    const r = combinarInforme(local, { safeBrowsing: 'no_configurado', urlhaus: 'error', dominioCreado: null }, ahora);
+    expect(r.veredicto).toBe(local.veredicto);
+    expect(r.comprobaciones).toEqual(local.comprobaciones);
+  });
+});
+
+describe('distancia', () => {
+  it('cuenta las letras distintas', () => {
+    expect(distancia('paypal', 'paypai')).toBe(1);
+    expect(distancia('correos', 'correos')).toBe(0);
+    expect(distancia('amazon', 'amaz')).toBe(2);
+  });
+});
