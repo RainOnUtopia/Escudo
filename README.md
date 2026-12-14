@@ -46,18 +46,16 @@ npx wrangler dev                    # abre http://localhost:8787
 
 Todo el proyecto cabe en el plan gratuito de Cloudflare, sin tarjeta. La configuración está en `wrangler.jsonc`: la web se sirve como archivos estáticos (gratis y sin límite) y solo `/api/*` ejecuta el Worker (100.000 peticiones al día gratis).
 
-1. Crea una cuenta gratuita en [Cloudflare](https://dash.cloudflare.com/sign-up).
-2. En el panel, entra en **Workers & Pages → Crear → Importar un repositorio** y elige este repositorio.
-3. Configuración de compilación:
-   - Comando de compilación: `npm run build`
-   - Comando de implementación: `npx wrangler deploy`
-   - El nombre del Worker debe coincidir con `name` en `wrangler.jsonc` (ahora, `escudo`).
-4. Cada vez que se fusiona un cambio en `main`, Cloudflare vuelve a publicar la app sola.
-5. Añade las claves como **secretos** (tu Worker → Configuración → Variables y secretos → tipo «Secreto»):
-   - `SAFE_BROWSING_API_KEY`
-   - `URLHAUS_AUTH_KEY`
+La publicación es automática: el flujo `.github/workflows/publicar.yml` compila, prueba y publica la app en cada cambio de `main`. Solo hay que configurarlo una vez:
 
-Para comprobar que la API funciona, abre la app, comprueba `www.renfe.com` y espera unos segundos: deberían aparecer «No aparece en las listas de webs peligrosas consultadas» y la antigüedad de la web.
+1. En Cloudflare: **Mi perfil → API Tokens → Create Token**, plantilla **Edit Cloudflare Workers**. Copia el token.
+2. En Cloudflare: copia tu **Account ID** (aparece en la página de Workers & Pages).
+3. En GitHub: **Settings → Secrets and variables → Actions → New repository secret** y crea:
+   - `CLOUDFLARE_API_TOKEN` y `CLOUDFLARE_ACCOUNT_ID`
+   - `SAFE_BROWSING_API_KEY` y `URLHAUS_AUTH_KEY` (opcionales; el flujo las guarda como secretos del Worker)
+4. En GitHub: **Actions → Publicar en Cloudflare → Run workflow**, o simplemente fusiona un cambio en `main`.
+
+La app queda en `escudo.<tu-subdominio>.workers.dev`. Para comprobar que la API funciona, comprueba `www.renfe.com` en la app y espera unos segundos: deberían aparecer «No aparece en las listas de webs peligrosas consultadas» y la antigüedad de la web.
 
 ### Conseguir las claves (gratis)
 
