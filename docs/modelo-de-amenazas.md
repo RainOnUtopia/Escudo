@@ -17,7 +17,7 @@ Defens@ protege a personas sin conocimientos técnicos, así que un fallo de la 
 ## Flujo de datos
 
 1. La persona pega texto en la PWA. El texto **se analiza en el navegador** y no sale del dispositivo.
-2. Solo los enlaces extraídos se envían a `/api/comprobar` (Cloudflare Pages Function).
+2. Solo los enlaces extraídos se envían a `/api/comprobar` (Worker de Cloudflare).
 3. La función envía el enlace a Google Safe Browsing y URLhaus, y el dominio a RDAP. **Nunca visita el enlace.**
 4. La respuesta vuelve a la PWA, que combina el informe con su análisis local.
 

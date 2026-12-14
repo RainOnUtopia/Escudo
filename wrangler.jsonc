@@ -1,0 +1,16 @@
+// Configuración del Worker de Cloudflare (plan gratuito).
+// "name" debe coincidir con el nombre del Worker en el panel de Cloudflare.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "escudo",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    // Cualquier ruta desconocida abre la app (necesario para una PWA).
+    "not_found_handling": "single-page-application",
+    // Solo la API ejecuta código; la web se sirve como archivos estáticos.
+    "run_worker_first": ["/api/*"]
+  }
+}
