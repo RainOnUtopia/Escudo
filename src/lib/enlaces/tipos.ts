@@ -1,0 +1,41 @@
+/** Gravedad de una señal. «alta» basta para un resultado rojo. */
+export type Gravedad = 'alta' | 'media' | 'baja';
+
+/** Resultado global, con los colores del semáforo. */
+export type Veredicto = 'rojo' | 'ambar' | 'verde';
+
+/** Algo sospechoso que hemos encontrado, explicado en lenguaje llano. */
+export interface Senal {
+  id: string;
+  gravedad: Gravedad;
+  /** Frase corta en negrita, p. ej. «Se hace pasar por Correos». */
+  titulo: string;
+  /** Explicación de una línea para quien no sabe de informática. */
+  detalle: string;
+}
+
+/** Algo que hemos comprobado y está bien (se muestra con un check verde). */
+export interface Comprobacion {
+  id: string;
+  texto: string;
+}
+
+export interface AnalisisEnlace {
+  /** El enlace tal como lo hemos entendido (con https:// si faltaba). */
+  enlace: string;
+  /** Nombre del servidor, p. ej. «www.correos.es». */
+  servidor: string;
+  /** Dominio registrable, p. ej. «correos.es». Vacío si no se pudo calcular. */
+  dominio: string;
+  veredicto: Veredicto;
+  senales: Senal[];
+  comprobaciones: Comprobacion[];
+}
+
+/** Respuesta de la función del servidor (/api/comprobar). */
+export interface InformeRemoto {
+  safeBrowsing: 'peligroso' | 'limpio' | 'no_configurado' | 'error';
+  urlhaus: 'malware' | 'limpio' | 'no_configurado' | 'error';
+  /** Fecha de alta del dominio en formato ISO, o null si no se pudo saber. */
+  dominioCreado: string | null;
+}
