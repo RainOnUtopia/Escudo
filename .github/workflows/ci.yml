@@ -21,4 +21,8 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - name: Comprobar que el Worker se puede publicar
+        run: npx wrangler deploy --dry-run --outdir /tmp/worker
+        env:
+          WRANGLER_SEND_METRICS: 'false'
       - run: npm audit --audit-level=high --omit=dev

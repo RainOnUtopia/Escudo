@@ -13,7 +13,7 @@ Kit de ciberseguridad **gratuito** para que cualquier persona, sin conocimientos
 El comprobador combina dos capas:
 
 1. **Reglas en el móvil** (`src/lib/enlaces/`): suplantación de marcas españolas, imitaciones con letras cambiadas, enlaces acortados, direcciones numéricas, letras de otros alfabetos, descargas de apps, terminaciones de riesgo…
-2. **Consulta al servidor** (`functions/api/comprobar.ts`): Google Safe Browsing, URLhaus y la fecha de alta del dominio (RDAP). Si no hay conexión, la app sigue funcionando con la primera capa.
+2. **Consulta al servidor** (`worker/comprobar.ts`): Google Safe Browsing, URLhaus y la fecha de alta del dominio (RDAP). Si no hay conexión, la app sigue funcionando con la primera capa.
 
 ## Privacidad
 
@@ -34,30 +34,30 @@ npm test           # ejecuta las pruebas del comprobador
 npm run build      # genera la versión para publicar en dist/
 ```
 
-Con `npm run dev` solo funcionan las reglas locales. Para probar también la función del servidor:
+Con `npm run dev` solo funcionan las reglas locales. Para probar también la API del Worker:
 
 ```bash
 cp .dev.vars.example .dev.vars      # y rellena tus claves (opcional)
 npm run build
-npx wrangler pages dev dist
+npx wrangler dev                    # abre http://localhost:8787
 ```
 
-## Publicarlo gratis en Cloudflare Pages
+## Publicarlo gratis en Cloudflare Workers
 
-Todo el proyecto cabe en el plan gratuito de Cloudflare, sin tarjeta.
+Todo el proyecto cabe en el plan gratuito de Cloudflare, sin tarjeta. La configuración está en `wrangler.jsonc`: la web se sirve como archivos estáticos (gratis y sin límite) y solo `/api/*` ejecuta el Worker (100.000 peticiones al día gratis).
 
 1. Crea una cuenta gratuita en [Cloudflare](https://dash.cloudflare.com/sign-up).
-2. En el panel, entra en **Workers & Pages → Crear → Pages → Conectar con Git** y elige este repositorio.
+2. En el panel, entra en **Workers & Pages → Crear → Importar un repositorio** y elige este repositorio.
 3. Configuración de compilación:
    - Comando de compilación: `npm run build`
-   - Directorio de salida: `dist`
-   - Variable de entorno `NODE_VERSION` = `22` (si la compilación falla por la versión de Node).
-4. Pulsa **Guardar e implementar**. La app quedará en una dirección gratuita del tipo `nombre.pages.dev`.
-5. Añade las claves como **secretos** (Configuración → Variables y secretos → tipo «Secreto») y vuelve a implementar:
+   - Comando de implementación: `npx wrangler deploy`
+   - El nombre del Worker debe coincidir con `name` en `wrangler.jsonc` (ahora, `escudo`).
+4. Cada vez que se fusiona un cambio en `main`, Cloudflare vuelve a publicar la app sola.
+5. Añade las claves como **secretos** (tu Worker → Configuración → Variables y secretos → tipo «Secreto»):
    - `SAFE_BROWSING_API_KEY`
    - `URLHAUS_AUTH_KEY`
 
-La carpeta `functions/` se publica sola como API; las cabeceras de seguridad están en `public/_headers`.
+Para comprobar que la API funciona, abre la app, comprueba `www.renfe.com` y espera unos segundos: deberían aparecer «No aparece en las listas de webs peligrosas consultadas» y la antigüedad de la web.
 
 ### Conseguir las claves (gratis)
 
@@ -73,7 +73,7 @@ src/
   lib/enlaces/        motor de reglas, extracción de enlaces y combinación de informes
   pantallas/          Inicio, Comprobar, Resultado y Me han estafado
   componentes/        iconos
-functions/api/        función de Cloudflare que consulta las listas de amenazas
+worker/               Worker de Cloudflare: sirve la app y la API que consulta las listas de amenazas
 tests/                pruebas con Vitest
 docs/                 modelo de amenazas y documentación técnica
 public/               iconos, cabeceras de seguridad

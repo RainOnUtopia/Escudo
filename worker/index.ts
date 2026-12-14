@@ -1,0 +1,35 @@
+/**
+ * Worker de Cloudflare: sirve la app (archivos estáticos de dist/) y la API.
+ *
+ * Solo las rutas /api/* pasan por aquí (ver "run_worker_first" en wrangler.jsonc);
+ * el resto de peticiones las sirve Cloudflare directamente, gratis y sin límite.
+ */
+import { comprobar, type EnvComprobar } from './comprobar';
+
+interface Env extends EnvComprobar {
+  ASSETS: Fetcher;
+}
+
+export default {
+  async fetch(request, env, ctx): Promise<Response> {
+    const { pathname } = new URL(request.url);
+
+    if (pathname === '/api/comprobar') {
+      if (request.method !== 'POST') {
+        return json({ error: 'método no permitido' }, 405, { Allow: 'POST' });
+      }
+      return comprobar(request, env, ctx);
+    }
+
+    if (pathname.startsWith('/api/')) return json({ error: 'no encontrado' }, 404);
+
+    return env.ASSETS.fetch(request);
+  },
+} satisfies ExportedHandler<Env>;
+
+function json(datos: unknown, estado: number, cabeceras: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify(datos), {
+    status: estado,
+    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...cabeceras },
+  });
+}
