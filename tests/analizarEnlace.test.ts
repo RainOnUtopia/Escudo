@@ -221,3 +221,34 @@ describe('enlaces acortados con destino conocido', () => {
     expect(bueno.veredicto).toBe('verde');
   });
 });
+
+describe('listas de webs de engaño y VirusTotal en el resultado', () => {
+  const ahora = new Date('2026-12-20T00:00:00Z');
+  const base = { safeBrowsing: 'limpio', urlhaus: 'limpio', dominioCreado: null } as const;
+
+  it('una web nueva en la lista es peligro claro; una antigua, un aviso prudente', async () => {
+    const { combinarInforme } = await import('../src/lib/enlaces/combinarInforme');
+    const local = analizarEnlace('https://pedidos-online.example/x')!;
+    expect(combinarInforme(local, { ...base, listas: 'listada' }, ahora).veredicto).toBe('rojo');
+    const antigua = combinarInforme(local, { ...base, dominioCreado: '2010-01-01', listas: 'listada' }, ahora);
+    expect(antigua.veredicto).toBe('ambar');
+    expect(antigua.senales[0]!.detalle).toContain('atacó');
+  });
+
+  it('VirusTotal: varios antivirus, rojo; pocos, ámbar', async () => {
+    const { combinarInforme } = await import('../src/lib/enlaces/combinarInforme');
+    const local = analizarEnlace('https://pedidos-online.example/x')!;
+    const rojo = combinarInforme(local, { ...base, listas: 'limpio', virustotal: 'peligroso', virustotalMotores: 6 }, ahora);
+    expect(rojo.veredicto).toBe('rojo');
+    expect(rojo.senales[0]!.titulo).toBe('6 antivirus la marcan como peligrosa');
+    expect(combinarInforme(local, { ...base, listas: 'limpio', virustotal: 'sospechoso', virustotalMotores: 2 }, ahora).veredicto).toBe('ambar');
+  });
+
+  it('nombra las fuentes consultadas', async () => {
+    const { combinarInforme } = await import('../src/lib/enlaces/combinarInforme');
+    const r = combinarInforme(analizarEnlace('https://www.renfe.com')!, { ...base, listas: 'limpio', virustotal: 'no_consultado' }, ahora);
+    expect(r.comprobaciones.find((c) => c.id === 'listas')!.texto).toBe(
+      'No aparece en las listas de webs peligrosas: Google Safe Browsing, URLhaus y Phishing.Database.',
+    );
+  });
+});

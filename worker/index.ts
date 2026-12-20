@@ -6,11 +6,16 @@
  */
 import { comprobar, type EnvComprobar } from './comprobar';
 import { error, json } from './http';
+import { infoListas } from './listas';
 import { analizarProducto, type EnvProducto } from './producto';
 
 interface Env extends EnvComprobar, EnvProducto {
   ASSETS: Fetcher;
+  /** Enlace secreto de Workers Builds para recompilar (y así renovar las listas). */
+  DEPLOY_HOOK_URL?: string;
 }
+
+const PREFIJO_HOOK = 'https://api.cloudflare.com/client/v4/workers/builds/deploy_hooks/';
 
 export default {
   async fetch(request, env, ctx): Promise<Response> {
@@ -32,18 +37,27 @@ export default {
 
     // Diagnóstico: dice si las claves y la IA están configuradas, sin mostrar ninguna clave.
     if (pathname === '/api/estado' && request.method === 'GET') {
-      return json(
-        {
-          safeBrowsing: Boolean(env.SAFE_BROWSING_API_KEY),
-          urlhaus: Boolean(env.URLHAUS_AUTH_KEY),
-          ia: Boolean(env.AI),
-        },
-        200,
-      );
+      const listas = await infoListas(env.ASSETS);
+      return json({
+        safeBrowsing: Boolean(env.SAFE_BROWSING_API_KEY),
+        urlhaus: Boolean(env.URLHAUS_AUTH_KEY),
+        virustotal: Boolean(env.VIRUSTOTAL_API_KEY),
+        ia: Boolean(env.AI),
+        listas: listas ? { fecha: listas.fecha, entradas: listas.entradas, fuentes: listas.fuentes } : null,
+        actualizacionListas: Boolean(env.DEPLOY_HOOK_URL?.startsWith(PREFIJO_HOOK)),
+      });
     }
 
     if (pathname.startsWith('/api/')) return error(404, 'no encontrado');
 
     return env.ASSETS.fetch(request);
+  },
+
+  // Tarea programada (ver "triggers" en wrangler.jsonc): pide a Workers Builds una
+  // compilación nueva, que descarga las listas de webs de engaño actualizadas.
+  async scheduled(_evento, env, ctx) {
+    const hook = env.DEPLOY_HOOK_URL;
+    if (!hook?.startsWith(PREFIJO_HOOK)) return;
+    ctx.waitUntil(fetch(hook, { method: 'POST' }).then((r) => r.body?.cancel()));
   },
 } satisfies ExportedHandler<Env>;

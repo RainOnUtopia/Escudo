@@ -100,6 +100,7 @@ export const HOSTING_GRATUITO = new Set([
   'glitch.me', 'onrender.com', 'herokuapp.com', 'wixsite.com', 'weebly.com', 'blogspot.com',
   '000webhostapp.com', 'ngrok-free.app', 'ngrok.io', 'repl.co', 'surge.sh', 'azurewebsites.net',
   'appspot.com', 'r2.dev', 'square.site', 'webflow.io', 'framer.website', 'carrd.co', 'mystrikingly.com',
+  'weeblysite.com', 'godaddysites.com', 'gitbook.io', 'duckdns.org', 'dweb.link', 'pythonanywhere.com', 'replit.app',
 ]);
 
 /** Formularios en línea: sirven para encuestas, pero también para robar datos. */

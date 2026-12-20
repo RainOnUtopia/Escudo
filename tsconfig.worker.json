@@ -10,7 +10,8 @@
     "noUncheckedIndexedAccess": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "isolatedModules": true
+    "isolatedModules": true,
+    "allowImportingTsExtensions": true
   },
-  "include": ["worker", "src/lib/compras/tipos.ts", "src/lib/enlaces/listas.ts", "tests/worker"]
+  "include": ["worker", "scripts", "src/lib/compras/tipos.ts", "src/lib/enlaces/listas.ts", "tests/worker"]
 }

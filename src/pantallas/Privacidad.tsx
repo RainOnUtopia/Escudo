@@ -26,6 +26,14 @@ export function Privacidad({ ir }: { ir: Navegar }) {
           <li>
             Se consultan en listas de webs peligrosas (Google Safe Browsing y URLhaus) y en el registro público de dominios.
           </li>
+          <li>
+            También se buscan en una lista pública de webs de engaño (Phishing.Database) que está dentro de nuestro propio
+            servidor: esa consulta no sale de él.
+          </li>
+          <li>
+            En los casos dudosos se pregunta a VirusTotal, pero solo el nombre de la web (por ejemplo, «tienda-ejemplo.com»),
+            nunca el enlace completo.
+          </li>
           <li>Si el enlace es de una tienda, nuestro servidor lee esa página para resumirte el envío, el precio y las formas de pago.</li>
         </ul>
       </section>

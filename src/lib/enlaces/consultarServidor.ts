@@ -5,7 +5,7 @@ import type { InformeRemoto } from './tipos';
  * Si no hay conexión o el servidor falla, devuelve null y la app
  * se queda con el análisis local: nunca bloquea a la persona.
  */
-export async function consultarServidor(enlace: string, tiempoMaximoMs = 6000): Promise<InformeRemoto | null> {
+export async function consultarServidor(enlace: string, tiempoMaximoMs = 9000): Promise<InformeRemoto | null> {
   try {
     const respuesta = await fetch('/api/comprobar', {
       method: 'POST',

@@ -51,17 +51,62 @@ export function combinarInforme(
     });
   }
 
-  const listasConsultadas = [remoto.safeBrowsing, remoto.urlhaus].filter(
-    (estado) => estado === 'limpio',
-  ).length;
   const algunaPeligrosa = remoto.safeBrowsing === 'peligroso' || remoto.urlhaus === 'malware';
-  if (listasConsultadas > 0 && !algunaPeligrosa) {
-    comprobaciones.push({ id: 'listas', texto: 'No aparece en las listas de webs peligrosas consultadas.' });
+  const dias = remoto.dominioCreado ? Math.floor((ahora.getTime() - new Date(remoto.dominioCreado).getTime()) / DIA_MS) : NaN;
+
+  if (remoto.listas === 'listada' && !esOficial) {
+    // Una web antigua en la lista suele ser una web real que alguien atacó: se avisa sin
+    // acusarla de estafa. Una web nueva o de edad desconocida en la lista es peligro claro.
+    const antigua = Number.isFinite(dias) && dias >= 2 * 365;
+    senales.unshift(
+      antigua
+        ? {
+            id: 'lista-engano',
+            gravedad: 'media',
+            titulo: 'Aparece en una lista de webs de engaño',
+            detalle: 'Puede ser una web real que alguien atacó para engañar desde ella. No escribas datos ni pagues ahí.',
+          }
+        : {
+            id: 'lista-engano',
+            gravedad: 'alta',
+            titulo: 'Aparece en una lista de webs de engaño',
+            detalle: 'Figura en Phishing.Database, una lista pública de webs que se hacen pasar por otras para robar datos.',
+          },
+    );
+  }
+
+  if (remoto.virustotal === 'peligroso' || remoto.virustotal === 'sospechoso') {
+    const n = remoto.virustotalMotores ?? 0;
+    senales.unshift(
+      remoto.virustotal === 'peligroso'
+        ? {
+            id: 'virustotal',
+            gravedad: 'alta',
+            titulo: `${n} antivirus la marcan como peligrosa`,
+            detalle: 'Según VirusTotal, que reúne los análisis de decenas de antivirus.',
+          }
+        : {
+            id: 'virustotal',
+            gravedad: 'media',
+            titulo: 'Algunos antivirus desconfían de esta web',
+            detalle: `Según VirusTotal, ${n} antivirus la consideran peligrosa. No es concluyente, pero conviene tener cuidado.`,
+          },
+    );
+  }
+
+  // Fuentes que han respondido sin encontrar nada: se nombran para que se vea qué se ha mirado.
+  const fuentesLimpias = [
+    remoto.safeBrowsing === 'limpio' && 'Google Safe Browsing',
+    remoto.urlhaus === 'limpio' && 'URLhaus',
+    remoto.listas === 'limpio' && 'Phishing.Database',
+    remoto.virustotal === 'limpio' && 'VirusTotal',
+  ].filter((f): f is string => Boolean(f));
+  const algunaMarca = algunaPeligrosa || remoto.listas === 'listada' || remoto.virustotal === 'peligroso';
+  if (fuentesLimpias.length > 0 && !algunaMarca) {
+    comprobaciones.push({ id: 'listas', texto: `No aparece en las listas de webs peligrosas: ${unirFuentes(fuentesLimpias)}.` });
   }
 
   if (remoto.dominioCreado) {
-    const creado = new Date(remoto.dominioCreado);
-    const dias = Math.floor((ahora.getTime() - creado.getTime()) / DIA_MS);
     if (Number.isFinite(dias) && dias >= 0) {
       if (dias < 30 && !esOficial) {
         senales.push({
@@ -98,4 +143,8 @@ export function combinarInforme(
     comprobaciones,
     veredicto: calcularVeredicto(ordenadas, esOficial),
   };
+}
+
+function unirFuentes(fuentes: string[]): string {
+  return fuentes.length === 1 ? fuentes[0]! : `${fuentes.slice(0, -1).join(', ')} y ${fuentes.at(-1)}`;
 }

@@ -42,4 +42,9 @@ export interface InformeRemoto {
   dominioCreado: string | null;
   /** Si el enlace era acortado: adónde lleva (lo pregunta el servidor al acortador). */
   destino?: string | null;
+  /** Listas públicas de webs de engaño consultadas en el servidor (Phishing.Database). */
+  listas?: 'listada' | 'limpio' | 'no_disponible';
+  /** Segunda opinión de VirusTotal (solo en casos dudosos). */
+  virustotal?: 'peligroso' | 'sospechoso' | 'limpio' | 'desconocido' | 'no_configurado' | 'no_consultado' | 'error';
+  virustotalMotores?: number;
 }
