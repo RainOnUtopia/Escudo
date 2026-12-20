@@ -50,6 +50,15 @@ export function revisarEstado(estado: Record<string, unknown>, ahora = Date.now(
     ok: Boolean(listas?.entradas && listas.entradas > 1000 && dias < 3),
     detalle: listas ? `${listas.entradas ?? 0} webs, actualizada hace ${Number.isFinite(dias) ? dias.toFixed(1) : '?'} días` : 'no publicada',
   });
+  const popularidad = estado.popularidad as { fecha?: string; entradas?: number } | null | undefined;
+  const diasPop = diasDesde(popularidad?.fecha, ahora);
+  r.push({
+    nombre: 'Lista de webs más visitadas (Tranco)',
+    ok: Boolean(popularidad?.entradas && popularidad.entradas >= 90_000 && diasPop < 7),
+    detalle: popularidad?.entradas
+      ? `${popularidad.entradas} webs, actualizada hace ${Number.isFinite(diasPop) ? diasPop.toFixed(1) : '?'} días`
+      : 'no publicada',
+  });
   return r;
 }
 

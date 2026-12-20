@@ -13,7 +13,7 @@ permissions: {}
 jobs:
   vigilar:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
     permissions:
       contents: read
       issues: write
@@ -34,6 +34,26 @@ jobs:
           URL_PRODUCCION: ${{ vars.URL_PRODUCCION }}
         run: node --experimental-strip-types --no-warnings scripts/vigilar.ts
 
+      # Banco de webs reales: tiendas fiables que nunca deben salir en rojo y anuncios
+      # engañosos que nunca deben salir en verde (tests/datos/tiendas-reales.json).
+      - name: Instalar dependencias (sin ejecutar scripts)
+        id: deps
+        continue-on-error: true
+        run: npm ci --ignore-scripts
+
+      - name: Comprobar el banco de webs reales
+        id: tiendas
+        if: steps.deps.outcome == 'success'
+        continue-on-error: true
+        env:
+          VIGILAR_TIENDAS: '1'
+          URL_PRODUCCION: ${{ vars.URL_PRODUCCION }}
+        run: |
+          estado=0
+          npx vitest run tests/worker/tiendas-reales.test.ts || estado=$?
+          if [ -f vigilancia-tiendas.md ]; then cat vigilancia-tiendas.md >> vigilancia.md; fi
+          exit $estado
+
       - name: Comprobar la actualización semanal de la guía
         id: guia
         continue-on-error: true
@@ -51,7 +71,7 @@ jobs:
       - name: Abrir, actualizar o cerrar el aviso
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          HAY_FALLOS: ${{ steps.web.outcome == 'failure' || steps.guia.outcome == 'failure' }}
+          HAY_FALLOS: ${{ steps.web.outcome == 'failure' || steps.guia.outcome == 'failure' || steps.tiendas.outcome == 'failure' }}
         run: |
           cat vigilancia.md >> "$GITHUB_STEP_SUMMARY"
           titulo="Vigilancia: algo no funciona en Defens@"

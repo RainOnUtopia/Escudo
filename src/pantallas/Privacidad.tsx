@@ -33,6 +33,11 @@ export function Privacidad({ ir }: { ir: Navegar }) {
             servidor: esa consulta no sale de él.
           </li>
           <li>
+            También se mira, dentro de nuestro servidor, si la web está entre las más visitadas del mundo (lista Tranco,
+            tranco-list.eu) y, si muestra el sello de Confianza Online, se comprueba en su buscador público solo el nombre de
+            la web.
+          </li>
+          <li>
             En los casos dudosos se pregunta a VirusTotal, pero solo el nombre de la web (por ejemplo, «tienda-ejemplo.com»),
             nunca el enlace completo.
           </li>

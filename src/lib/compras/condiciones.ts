@@ -11,7 +11,13 @@ import {
   type ResultadoPaginaCondiciones,
 } from './tipos';
 
-export async function consultarCondiciones(informe: InformeProducto, tiempoMaximoMs = 9000): Promise<InformeCondiciones | null> {
+export async function consultarCondiciones(
+  informe: InformeProducto,
+  tiempoMaximoMs = 9000,
+  /** Dirección de la web (solo para la vigilancia diaria; la app usa rutas relativas). */
+  base = '',
+  cabeceras: Record<string, string> = {},
+): Promise<InformeCondiciones | null> {
   const origen = informe.urlFinal;
   if (!origen) return null;
   const paginas = [...(informe.paginasCondiciones ?? []).slice(0, 5)];
@@ -22,17 +28,26 @@ export async function consultarCondiciones(informe: InformeProducto, tiempoMaxim
       /* dirección rara: se ignora */
     }
   }
-  if (paginas.length === 0) return combinarCondiciones([]);
-  const resultados = await Promise.all(paginas.map((pagina) => pedirPagina(origen, pagina, tiempoMaximoMs)));
+  const sello = informe.selloConfianzaOnline;
+  if (paginas.length === 0 && !sello) return combinarCondiciones([]);
+  const resultados = await Promise.all([
+    ...paginas.map((pagina) => pedirPagina(`${base}/api/condiciones`, { origen, pagina }, tiempoMaximoMs, cabeceras)),
+    ...(sello ? [pedirPagina(`${base}/api/sello`, { origen, enlace: sello.enlace }, tiempoMaximoMs, cabeceras)] : []),
+  ]);
   return combinarCondiciones(resultados.filter((r): r is ResultadoPaginaCondiciones => r !== null));
 }
 
-async function pedirPagina(origen: string, pagina: string, tiempoMaximoMs: number): Promise<ResultadoPaginaCondiciones | null> {
+async function pedirPagina(
+  ruta: string,
+  cuerpo: unknown,
+  tiempoMaximoMs: number,
+  cabeceras: Record<string, string> = {},
+): Promise<ResultadoPaginaCondiciones | null> {
   try {
-    const respuesta = await fetch('/api/condiciones', {
+    const respuesta = await fetch(ruta, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ origen, pagina }),
+      headers: { 'Content-Type': 'application/json', ...cabeceras },
+      body: JSON.stringify(cuerpo),
       signal: AbortSignal.timeout(tiempoMaximoMs),
       cache: 'no-store',
     });
@@ -47,6 +62,9 @@ async function pedirPagina(origen: string, pagina: string, tiempoMaximoMs: numbe
       entregaDiasMax: numeroODias(d.entregaDiasMax),
       empresa: d.empresa === true,
       esLegal: d.esLegal === true,
+      nif: d.nif === 'valido' || d.nif === 'invalido' ? d.nif : null,
+      domicilio: d.domicilio === true,
+      registro: d.registro === true,
     };
   } catch {
     return null;
@@ -73,6 +91,12 @@ export function combinarCondiciones(resultados: ResultadoPaginaCondiciones[]): I
   if (entregaDiasMax !== null && entregaDiasMax > 20) hallazgos.add('envio-muy-largo');
   if (leidas.some((r) => r.empresa)) hallazgos.add('empresa-ok');
   else if (leidas.some((r) => r.esLegal)) hallazgos.add('sin-empresa');
+  // Un NIF mal calculado solo cuenta si en ninguna página aparece uno válido.
+  if (leidas.some((r) => r.nif === 'valido')) hallazgos.delete('nif-invalido');
+  if (hallazgos.has('nif-invalido')) hallazgos.delete('sin-empresa');
+  if (hallazgos.has('sello-ok')) hallazgos.delete('sello-falso');
+  // Aviso legal sin dirección postal en ninguna página.
+  if (leidas.some((r) => r.esLegal) && !leidas.some((r) => r.domicilio)) hallazgos.add('sin-domicilio');
   // Si las condiciones dicen que se envía desde Asia, no se cuenta como envío desde Europa.
   if (hallazgos.has('envio-desde-asia')) hallazgos.delete('envio-europa');
 

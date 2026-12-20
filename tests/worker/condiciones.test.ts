@@ -6,6 +6,8 @@ import {
   analizarMetaShopify,
   analizarTextoCondiciones,
   buscarPaginasCondiciones,
+  buscarSelloConfianza,
+  comprobarSello,
   detectarPlataforma,
   detectarTecnicas,
 } from '../../worker/condiciones';
@@ -72,6 +74,31 @@ describe('analizarTextoCondiciones', () => {
   });
 });
 
+describe('NIF y aviso legal', () => {
+  it('distingue un NIF válido de uno inventado', () => {
+    expect(analizarTextoCondiciones('Calzados Ejemplo S.L., NIF: B-12.345.674', url('/aviso-legal')).nif).toBe('valido');
+    const falso = analizarTextoCondiciones('Titular: Ofertas Ejemplo SL · CIF B12345678', url('/aviso-legal'));
+    expect(falso.nif).toBe('invalido');
+    expect(falso.hallazgos).toContain('nif-invalido');
+    expect(falso.empresa).toBe(false);
+  });
+
+  it('reconoce domicilio, registro y empresas extranjeras', () => {
+    const r = analizarTextoCondiciones(
+      'Domicilio social: Calle Mayor 1, 28013 Madrid. Inscrita en el Registro Mercantil de Madrid, Tomo 123, Folio 45.',
+      url('/aviso-legal'),
+    );
+    expect(r.domicilio).toBe(true);
+    expect(r.registro).toBe(true);
+    expect(r.empresa).toBe(true);
+    expect(analizarTextoCondiciones('Registered in England, company number 01234567.', url('/legal')).empresa).toBe(true);
+  });
+
+  it('no confunde el IVA con un NIF', () => {
+    expect(analizarTextoCondiciones('Precios con IVA incluido. IVA: 21 %.', url('/condiciones')).nif).toBeNull();
+  });
+});
+
 describe('combinarCondiciones', () => {
   const pagina = (extra: Partial<ResultadoPaginaCondiciones>): ResultadoPaginaCondiciones => ({
     leida: true, hallazgos: [], devolucionDias: null, entregaDiasMax: null, empresa: false, esLegal: false, ...extra,
@@ -82,11 +109,20 @@ describe('combinarCondiciones', () => {
       pagina({ devolucionDias: 7, entregaDiasMax: 25 }),
       pagina({ esLegal: true }),
     ]);
-    expect(r.hallazgos).toEqual(expect.arrayContaining(['devolucion-corta', 'envio-muy-largo', 'sin-empresa']));
+    expect(r.hallazgos).toEqual(expect.arrayContaining(['devolucion-corta', 'envio-muy-largo', 'sin-empresa', 'sin-domicilio']));
+  });
+
+  it('un NIF inventado solo cuenta si no hay otro válido', () => {
+    expect(combinarCondiciones([pagina({ esLegal: true, nif: 'invalido', hallazgos: ['nif-invalido'] })]).hallazgos).toContain('nif-invalido');
+    const r = combinarCondiciones([
+      pagina({ esLegal: true, nif: 'invalido', hallazgos: ['nif-invalido'] }),
+      pagina({ nif: 'valido', empresa: true, domicilio: true }),
+    ]);
+    expect(r.hallazgos).not.toContain('nif-invalido');
   });
 
   it('la empresa puede figurar en cualquier página', () => {
-    const r = combinarCondiciones([pagina({ esLegal: true }), pagina({ empresa: true, devolucionDias: 30 })]);
+    const r = combinarCondiciones([pagina({ esLegal: true }), pagina({ empresa: true, devolucionDias: 30, domicilio: true })]);
     expect(r.hallazgos).toEqual(['devolucion-ok', 'empresa-ok']);
   });
 });
@@ -173,5 +209,54 @@ describe('plazos de entrega', () => {
   it('sin plazo de España, toma el mayor plazo de entrega', () => {
     const texto = 'Envío: la entrega se realiza en 10-20 días hábiles. El reembolso tarda 5-30 días.';
     expect(analizarTextoCondiciones(texto, url('/envios')).entregaDiasMax).toBe(20);
+  });
+});
+
+describe('sello de Confianza Online', () => {
+  let ip = 100;
+  const pedir = (cuerpo: unknown) =>
+    new Request('https://escudo.ejemplo.dev/api/sello', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: 'https://escudo.ejemplo.dev', 'CF-Connecting-IP': `198.18.0.${++ip % 250}` },
+      body: JSON.stringify(cuerpo),
+    });
+  const html = (cuerpo: string) => new Response(`<html><body>${cuerpo}</body></html>`, { headers: { 'Content-Type': 'text/html' } });
+
+  it('encuentra el sello y el enlace a su ficha', () => {
+    expect(buscarSelloConfianza('<a href="https://www.confianzaonline.es/empresas/tiendaejemplo.htm"><img src="/sello-confianzaonline.png"></a>')).toEqual({
+      enlace: 'https://www.confianzaonline.es/empresas/tiendaejemplo.htm',
+    });
+    expect(buscarSelloConfianza('<img src="/img/confianzaonline.png">')).toEqual({ enlace: null });
+    expect(buscarSelloConfianza('<p>Tienda normal</p>')).toBeNull();
+  });
+
+  it('da por buena una tienda que aparece en el buscador', async () => {
+    const fetcher = vi.fn(async () => html('<h3>Listado de adheridos</h3><a href="https://www.confianzaonline.es/empresas/tiendaejemplo.htm">Tienda</a>'));
+    const r = await comprobarSello(pedir({ origen: 'https://www.tienda-ejemplo.com/p/1', enlace: null }), fetcher as unknown as typeof fetch);
+    expect((await r.json<ResultadoPaginaCondiciones>()).hallazgos).toEqual(['sello-ok']);
+    expect(String((fetcher.mock.calls[0] as unknown[])[0])).toContain('url=tienda-ejemplo.com');
+  });
+
+  it('marca como falso un sello que no aparece y no enlaza a ninguna ficha', async () => {
+    const fetcher = vi.fn(async () => html('<div>No hay resultados para la búsqueda</div>'));
+    const r = await comprobarSello(pedir({ origen: 'https://ofertas-ejemplo.com/', enlace: null }), fetcher as unknown as typeof fetch);
+    expect((await r.json<ResultadoPaginaCondiciones>()).hallazgos).toEqual(['sello-falso']);
+  });
+
+  it('acepta una ficha que existe aunque el buscador no encuentre el dominio', async () => {
+    const fetcher = vi.fn(async (u: string) =>
+      u.includes('/empresas/marca.htm') ? html('<h1>Marca Ejemplo</h1>') : html('<div>No hay resultados para la búsqueda</div>'),
+    );
+    const r = await comprobarSello(
+      pedir({ origen: 'https://tienda-ejemplo.com/', enlace: 'https://www.confianzaonline.es/empresas/marca.htm' }),
+      fetcher as unknown as typeof fetch,
+    );
+    expect((await r.json<ResultadoPaginaCondiciones>()).hallazgos).toEqual(['sello-ok']);
+  });
+
+  it('no concluye nada si el buscador no responde', async () => {
+    const fetcher = vi.fn(async () => new Response('', { status: 500 }));
+    const r = await comprobarSello(pedir({ origen: 'https://tienda-ejemplo.com/' }), fetcher as unknown as typeof fetch);
+    expect((await r.json<ResultadoPaginaCondiciones>()).hallazgos).toEqual([]);
   });
 });

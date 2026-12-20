@@ -44,6 +44,8 @@ export interface InformeRemoto {
   destino?: string | null;
   /** Listas públicas de webs de engaño consultadas en el servidor (Phishing.Database). */
   listas?: 'listada' | 'limpio' | 'no_disponible';
+  /** Entre las 100.000 webs más visitadas del mundo (lista Tranco); null si no se sabe. */
+  popular?: boolean | null;
   /** Segunda opinión de VirusTotal (solo en casos dudosos). */
   virustotal?: 'peligroso' | 'sospechoso' | 'limpio' | 'desconocido' | 'no_configurado' | 'no_consultado' | 'error';
   virustotalMotores?: number;

@@ -11,6 +11,7 @@
  */
 import { parse } from 'tldts';
 import type { HallazgoCondiciones, IndicioTecnico, ResultadoPaginaCondiciones } from '../src/lib/compras/tipos';
+import { esNifValido, pareceNif } from '../src/lib/compras/nif';
 import { claveCliente, error, json, LimitePeticiones, leerPeticionJson } from './http';
 import { decodificarEntidades, descargarPagina, esDireccionPublica, htmlATexto } from './pagina';
 
@@ -159,6 +160,58 @@ export function detectarTecnicas(html: string, codigo = etiquetasDeCodigo(html.t
   return tecnicas;
 }
 
+/* ---------- Sello de Confianza Online ---------- */
+
+const FICHA_SELLO = /^https:\/\/www\.confianzaonline\.es\/empresas\/[a-z0-9._-]{1,80}(\/[a-z0-9._-]{1,80})?\.htm$/i;
+
+/** ¿Muestra la página el sello de Confianza Online? Devuelve el enlace a su ficha, si lo tiene. */
+export function buscarSelloConfianza(html: string, bajo = html.toLowerCase()): { enlace: string | null } | null {
+  const i = bajo.indexOf('confianzaonline');
+  if (i === -1) return null;
+  const enlace = html.match(/https?:\/\/(www\.)?confianzaonline\.es\/empresas\/[A-Za-z0-9._\/-]{1,160}?\.htm/i)?.[0] ?? null;
+  const normalizado = enlace ? enlace.replace(/^http:/i, 'https:').replace('//confianzaonline', '//www.confianzaonline') : null;
+  return { enlace: normalizado && FICHA_SELLO.test(normalizado) ? normalizado : null };
+}
+
+/**
+ * Comprueba la adhesión en el buscador público de Confianza Online (por dominio) y,
+ * si la tienda enlaza a una ficha, que esa ficha exista.
+ */
+export async function comprobarSello(request: Request, fetcher: typeof fetch = fetch): Promise<Response> {
+  const espera = limite.comprobar(claveCliente(request));
+  if (espera > 0) return error(429, 'demasiadas peticiones', { 'Retry-After': String(espera) });
+  const datos = await leerPeticionJson(request, 2048);
+  if (datos instanceof Response) return datos;
+  let origen: URL;
+  try {
+    if (typeof datos.origen !== 'string') throw new Error();
+    origen = new URL(datos.origen);
+  } catch {
+    return error(400, 'enlace no válido');
+  }
+  const ficha = typeof datos.enlace === 'string' && FICHA_SELLO.test(datos.enlace) ? new URL(datos.enlace) : null;
+  const dominio = parse(origen.hostname).domain;
+  if (!dominio) return error(400, 'enlace no válido');
+
+  const busqueda = new URL('https://www.confianzaonline.es/quienes-somos/empresas-adheridas/');
+  busqueda.searchParams.set('categoria', 'Todos');
+  busqueda.searchParams.set('url', dominio);
+  const [resultado, pagFicha] = await Promise.all([
+    descargarPagina(busqueda, { fetcher, tiempoMs: 5000, maxBytes: 400_000 }),
+    ficha ? descargarPagina(ficha, { fetcher, tiempoMs: 5000, maxBytes: 200_000 }) : Promise.resolve(null),
+  ]);
+  if (resultado.estado !== 'ok') return json(VACIO);
+  const encontrada = /confianzaonline\.es\/empresas\/[a-z0-9._\/-]{1,160}\.htm/i.test(resultado.html.split('Listado de adheridos')[1] ?? '');
+  const sinResultados = /no hay resultados/i.test(resultado.html);
+  // La ficha enlazada existe si carga y no nos manda a otra página.
+  const fichaValida = pagFicha?.estado === 'ok' && pagFicha.url.pathname === ficha?.pathname;
+
+  let hallazgos: HallazgoCondiciones[] = [];
+  if (encontrada || fichaValida) hallazgos = ['sello-ok'];
+  else if (sinResultados && (!ficha || pagFicha?.estado === 'error' || (pagFicha?.estado === 'ok' && !fichaValida))) hallazgos = ['sello-falso'];
+  return json({ ...VACIO, leida: true, hallazgos });
+}
+
 /* ---------- 2. Lo que dicen las condiciones ---------- */
 
 const ASIA = '(china|hong ?kong|shenzhen|guangzhou|yiwu|dongguan|shanghai|singapur|singapore|taiwan|vietnam|tailandia|thailand|malasia|malaysia)';
@@ -191,8 +244,14 @@ const RE = {
   contextoPreparacion: /(procesamiento|preparacion|processing|handling|preparar|prepara)/,
   plantilla:
     /(\[(nombre|tu |su |your |insert|company|empresa|store|tienda|direccion|address|email|correo|pais|country)[^\]\n]{0,40}\]|your store name|nombre de (la|tu) tienda|lorem ipsum|\{\{ ?shop)/,
-  empresa:
-    /(\b(nif|cif|n\.i\.f|c\.i\.f|nif\/cif|cif\/nif|nie)[\s:.º#-]{0,6}(es[\s-]?)?[a-hj-np-sw0-9]\d{7}[0-9a-z]\b|registro mercantil|inscrita en el registro|handelsregister|registergericht|ust-?idnr|company (registration )?(number|no\.?)|registered in (england|ireland|scotland)|\bvat( number| no\.?| id)?[\s:.#-]{0,6}[a-z]{2}[\s-]?\d[0-9a-z]{7,11}\b|partita iva|p\.? ?iva|siret|siren|kvk)/,
+  // Identificación de empresas de fuera de España.
+  empresaExtranjera:
+    /(handelsregister|registergericht|ust-?idnr|company (registration )?(number|no\.?)|registered in (england|ireland|scotland|wales)|\bvat( number| no\.?| id)?[\s:.#-]{0,6}(?!es)[a-z]{2}[\s-]?\d[0-9a-z]{7,11}\b|partita iva|p\.? ?iva|siret|siren|\bkvk\b)/,
+  registro: /(registro mercantil|inscrita en el r\.?m\.?|tomo \d{1,6},? (libro \d{1,6},? )?folio)/,
+  // «NIF: B-12.345.674», «CIF ESB12345674», «N.I.F. 12345678Z»
+  nif: /\b(nif|cif|n\.i\.f\.?|c\.i\.f\.?|nie|nif\/cif|cif\/nif|nif-iva|vat( number)?|iva)[\s:.º#-]{0,8}((es)?[\s-]?[a-z0-9][\s.-]?\d{2}[\s.-]?\d{3}[\s.-]?\d{2,3}[\s.-]?[a-z0-9]?)\b/g,
+  // Calle, avenida… con un código postal de 5 cifras cerca.
+  domicilio: /((domicilio|direccion|calle|c\/|avda|avenida|plaza|paseo|pol(igono)?\.? ind|carrer|address|registered office)[^\n]{0,120}\b\d{5}\b|\b(0[1-9]|[1-4]\d|5[0-2])\d{3}\b[^\n]{0,40}(madrid|barcelona|valencia|sevilla|zaragoza|malaga|murcia|bilbao|alicante|cordoba|valladolid|vigo|gijon|granada|espana|spain))/,
   empresaAsia: new RegExp(`((co\\.?,? ?ltd|limited|trading co|technology co|e-?commerce co)[^\\n]{0,80}${ASIA}|${ASIA}[^\\n]{0,80}(co\\.?,? ?ltd|limited|trading co|technology co))`),
   correo: /[a-z0-9._%+-]{1,64}@([a-z0-9-]{1,63}\.){1,4}[a-z]{2,12}/g,
   telefono: /(\+34|0034)[\s.-]?[6789]\d{2}[\s.-]?\d{2,3}[\s.-]?\d{2,3}|\b(tel|telefono|tlf|llamanos|phone)[^\d\n]{0,15}[6789]\d{2}[\s.-]?\d{3}[\s.-]?\d{3}\b/,
@@ -287,12 +346,23 @@ export function analizarTextoCondiciones(textoOriginal: string, url: URL): Omit<
   if (correos.length > 0 && correos.every((c) => CORREO_GRATUITO.test(c))) hallazgos.push('correo-gratuito');
 
   const devolucionDias = maximoDias(RE.diasDevolucion, texto, (m) => (/^\d/.test(m[1] ?? '') ? m[1] : m[2]));
+  // NIF/CIF: si aparece alguno válido, bien; si todos los que tienen forma de NIF fallan el control, mal.
+  RE.nif.lastIndex = 0;
+  const candidatos = [...texto.matchAll(RE.nif)].slice(0, 10).map((m) => m[3] ?? '').filter(pareceNif);
+  const nif = candidatos.length === 0 ? null : candidatos.some(esNifValido) ? 'valido' : 'invalido';
+  if (nif === 'invalido') hallazgos.push('nif-invalido');
+  const registro = RE.registro.test(texto);
+  if (registro) hallazgos.push('registro');
+
   return {
     hallazgos,
     devolucionDias,
     entregaDiasMax: maximoRango(texto, RE.contextoEntrega),
-    empresa: RE.empresa.test(texto),
+    empresa: nif === 'valido' || registro || RE.empresaExtranjera.test(texto),
     esLegal,
+    nif,
+    domicilio: RE.domicilio.test(texto),
+    registro,
   };
 }
 
@@ -312,7 +382,9 @@ export function analizarMetaShopify(texto: string): HallazgoCondiciones[] {
 
 // Una revisión de compra pide hasta 6 páginas: 36 por minuto y persona.
 const limite = new LimitePeticiones(36, 60_000);
-const VACIO: ResultadoPaginaCondiciones = { leida: false, hallazgos: [], devolucionDias: null, entregaDiasMax: null, empresa: false, esLegal: false };
+const VACIO: ResultadoPaginaCondiciones = {
+  leida: false, hallazgos: [], devolucionDias: null, entregaDiasMax: null, empresa: false, esLegal: false, nif: null, domicilio: false, registro: false,
+};
 
 export async function analizarCondiciones(request: Request, fetcher: typeof fetch = fetch): Promise<Response> {
   const espera = limite.comprobar(claveCliente(request));

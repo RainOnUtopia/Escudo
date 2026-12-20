@@ -106,6 +106,11 @@ export function combinarInforme(
     comprobaciones.push({ id: 'listas', texto: `No aparece en las listas de webs peligrosas: ${unirFuentes(fuentesLimpias)}.` });
   }
 
+  // Entre las webs más visitadas del mundo, y sin ninguna marca de peligro: punto a favor.
+  if (remoto.popular === true && !algunaMarca && !esOficial) {
+    comprobaciones.push({ id: 'popular', texto: 'Es una de las 100.000 webs más visitadas del mundo (según la lista Tranco).' });
+  }
+
   if (remoto.dominioCreado) {
     if (Number.isFinite(dias) && dias >= 0) {
       if (dias < 30 && !esOficial) {

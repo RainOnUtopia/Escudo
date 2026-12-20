@@ -1,0 +1,27 @@
+{
+  "descripcion": "Banco de pruebas con webs reales para la vigilancia diaria. «fiables»: tiendas españolas conocidas; nunca deben salir en rojo. «anuncios»: páginas de publicidad engañosa vistas en anuncios; nunca deben salir en verde. Si una web no responde, no cuenta como fallo.",
+  "fiables": [
+    "https://www.pccomponentes.com/",
+    "https://www.mediamarkt.es/",
+    "https://www.decathlon.es/",
+    "https://www.fnac.es/",
+    "https://www.casadellibro.com/",
+    "https://www.leroymerlin.es/",
+    "https://www.druni.es/",
+    "https://www.primor.eu/",
+    "https://www.worten.es/",
+    "https://www.carrefour.es/",
+    "https://www.tiendanimal.es/",
+    "https://www.perfumesclub.com/",
+    "https://www.zooplus.es/",
+    "https://www.sprinter.es/",
+    "https://www.elcorteingles.es/",
+    "https://www.bricodepot.es/",
+    "https://www.conforama.es/",
+    "https://www.coolmod.com/"
+  ],
+  "anuncios": [
+    "https://lp.ratgeber-gadgets.com/fgu-adv-es-v9",
+    "https://cart.tryhalogrow.com/ap/products-order/es/"
+  ]
+}

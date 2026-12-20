@@ -199,3 +199,31 @@ describe('tiendas', () => {
     expect(enlaceOpiniones('joom.com')).toBe('https://es.trustpilot.com/review/joom.com');
   });
 });
+
+describe('precios imposibles', () => {
+  const enlace = analizarEnlace('https://ofertas-ejemplo.com/p/1')!;
+  const evaluar = (producto: string, precio: number, url = enlace) =>
+    evaluarCompra(url, datos({ producto, precio, moneda: 'EUR', formasPago: ['tarjeta'] }), undefined);
+
+  it('rojo con un iPhone reciente a precio de risa', () => {
+    const r = evaluar('Apple iPhone 16 Pro 256 GB Titanio', 99);
+    expect(r.veredicto).toBe('rojo');
+    expect(r.senales[0]!.titulo).toBe('Precio demasiado bueno para ser verdad');
+  });
+
+  it.each([
+    ['Funda de silicona para iPhone 16 Pro', 12],
+    ['Cable USB-C compatible con MacBook', 9],
+    ['Thermomix TM6', 1499],
+    ['Zapatillas Nike Air Max 90', 89],
+    ['Juego para PS5: carreras', 30],
+  ])('no avisa con «%s» a %s €', (producto, precio) => {
+    expect(evaluar(producto, precio).senales.map((s) => s.id)).not.toContain('precio-imposible');
+  });
+
+  it('en webs de segunda mano avisa sin dar rojo por sí solo', () => {
+    const wallapop = analizarEnlace('https://es.wallapop.com/item/iphone-16-pro-123')!;
+    const r = evaluar('iPhone 16 Pro', 120, wallapop);
+    expect(r.senales.find((s) => s.id === 'precio-imposible')?.gravedad).toBe('media');
+  });
+});
