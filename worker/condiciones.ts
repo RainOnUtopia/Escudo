@@ -133,7 +133,8 @@ export function etiquetasDeCodigo(bajo: string): string {
 
 /** Plataforma de la tienda, por su código. */
 export function detectarPlataforma(html: string, codigo = etiquetasDeCodigo(html.toLowerCase())): 'shopify' | 'woocommerce' | null {
-  if (codigo.includes('cdn.shopify.com') || codigo.includes('shopify.theme') || codigo.includes('myshopify.com')) return 'shopify';
+  // Solo es una pista para elegir qué páginas leer, no una comprobación de seguridad.
+  if (/\/\/cdn\.shopify\.com\/|shopify\.theme|[a-z0-9-]\.myshopify\.com\b/.test(codigo)) return 'shopify';
   if (codigo.includes('woocommerce')) return 'woocommerce';
   return null;
 }
