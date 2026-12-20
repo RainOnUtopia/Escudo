@@ -1,5 +1,5 @@
 /**
- * POST /api/comprobar  — Cloudflare Pages Function.
+ * POST /api/comprobar — se ejecuta en el Worker de Cloudflare (ver worker/index.ts).
  *
  * Recibe { enlace } y lo contrasta con Google Safe Browsing y URLhaus, y
  * consulta la fecha de alta del dominio por RDAP. Reglas de privacidad:
@@ -9,7 +9,7 @@
  */
 import { parse } from 'tldts';
 
-interface Env {
+export interface EnvComprobar {
   SAFE_BROWSING_API_KEY?: string;
   URLHAUS_AUTH_KEY?: string;
 }
@@ -28,7 +28,7 @@ const TIEMPO_MAXIMO_MS = 4000;
 // Google no permite tratar una web como peligrosa con datos de más de 30 minutos.
 const CACHE_SEGUNDOS = 30 * 60;
 
-export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUntil }) => {
+export async function comprobar(request: Request, env: EnvComprobar, ctx: ExecutionContext): Promise<Response> {
   // Solo se aceptan peticiones de la propia app.
   const origen = request.headers.get('Origin');
   if (origen && origen !== new URL(request.url).origin) return error(403, 'origen no permitido');
@@ -48,7 +48,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUnti
   }
 
   // Caché temporal: la clave es una huella del enlace, no el enlace en sí.
-  // (En subdominios *.pages.dev la caché puede no tener efecto; no rompe nada.)
+  // (En subdominios *.workers.dev la caché no tiene efecto; no rompe nada.)
   const huella = await sha256(enlace.href);
   const claveCache = new Request(`https://cache.defensa.invalid/${huella}`);
   const cache = caches.default;
@@ -65,7 +65,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUnti
   const informe: Informe = { safeBrowsing, urlhaus, dominioCreado };
   const huboErrores = safeBrowsing === 'error' || urlhaus === 'error';
   if (!huboErrores) {
-    waitUntil(
+    ctx.waitUntil(
       cache.put(
         claveCache,
         new Response(JSON.stringify(informe), {
@@ -75,7 +75,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUnti
     );
   }
   return responder(informe);
-};
+}
 
 async function consultarSafeBrowsing(url: string, clave?: string): Promise<EstadoSafeBrowsing> {
   if (!clave) return 'no_configurado';
