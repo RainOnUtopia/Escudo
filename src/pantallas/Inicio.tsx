@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { IconoAprender, IconoCirculoAlerta, IconoEscudo, IconoLupa } from '../componentes/Iconos';
+import { InstalarApp } from '../componentes/InstalarApp';
 
 const CLAVE_BIENVENIDA = 'defensa:bienvenida-vista';
 
@@ -73,6 +74,8 @@ export function Inicio({ ir, letraGrande, cambiarLetra }: Props) {
         <strong>Comprobar algo</strong>
         <span>Un SMS, un WhatsApp, un correo o el enlace de una compra</span>
       </button>
+
+      {!verBienvenida && <InstalarApp />}
 
       <button className="accion-secundaria" onClick={() => ir('avisos')}>
         <IconoAprender tamano={32} color="var(--azul)" />

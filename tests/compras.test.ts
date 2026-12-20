@@ -227,3 +227,25 @@ describe('precios imposibles', () => {
     expect(r.senales.find((s) => s.id === 'precio-imposible')?.gravedad).toBe('media');
   });
 });
+
+describe('marcas copiadas en la página', () => {
+  const evaluar = (url: string, nombresSitio: string[], extra: Partial<Parameters<typeof evaluarCompra>[3]> = {}) => {
+    const enlace = analizarEnlace(url)!;
+    return evaluarCompra(enlace, datos({ formasPago: ['tarjeta'] }), buscarTienda(enlace.dominio), { estadoPagina: 'leida', nombresSitio, ...extra });
+  };
+
+  it('rojo si una web desconocida se llama Lidl', () => {
+    const r = evaluar('https://ofertas-hogar-2026.shop/p/taladro', ['LIDL España', 'Lidl']);
+    expect(r.veredicto).toBe('rojo');
+    expect(r.senales[0]!.titulo).toBe('La página dice ser de Lidl');
+  });
+
+  it.each([
+    ['https://www.lidl.es/p/taladro', ['Lidl']],
+    ['https://www.zalando.es/nike-air-max', ['Zalando']],
+    ['https://zapateria-lopez.com/p/1', ['Zapatería López', 'Calzados con descuento']],
+    ['https://www.casarural-ejemplo.es/', ['Hacienda Los Olivos']],
+  ])('no avisa en %s', (url, nombres) => {
+    expect(evaluar(url, nombres).senales.map((s) => s.id)).not.toContain('marca-pagina');
+  });
+});

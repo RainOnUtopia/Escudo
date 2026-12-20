@@ -12,6 +12,7 @@ import type {
   InformeCondiciones,
   InformeProducto,
 } from './tipos';
+import { marcaEnNombres } from './marcaPagina';
 import { precioImposible } from './precios';
 import type { Tienda } from './tiendas';
 
@@ -45,6 +46,7 @@ export interface ContextoPagina {
   tecnicas?: IndicioTecnico[];
   plataforma?: InformeProducto['plataforma'];
   paginasCondiciones?: string[];
+  nombresSitio?: string[];
   /** Lo encontrado en sus páginas de envíos, devoluciones y aviso legal. */
   condiciones?: InformeCondiciones | null;
 }
@@ -57,6 +59,7 @@ export function contextoDe(informe: InformeProducto | null, condiciones: Informe
     tecnicas: informe?.tecnicas,
     plataforma: informe?.plataforma,
     paginasCondiciones: informe?.paginasCondiciones,
+    nombresSitio: informe?.nombresSitio,
     condiciones,
   };
 }
@@ -318,6 +321,19 @@ export function evaluarCompra(
         detalle: 'Otros compradores han tenido problemas con este vendedor.',
       });
     }
+  }
+
+  // La página dice ser de una marca conocida, pero no está en su web oficial.
+  const marca = tienda ? null : marcaEnNombres(contexto.nombresSitio, enlace.dominio);
+  if (marca && !senales.some((x) => x.id === 'suplantacion')) {
+    // En una web muy visitada puede ser un distribuidor autorizado: se avisa sin dar rojo.
+    const popular = comprobaciones.some((c) => c.id === 'popular');
+    senales.push({
+      id: 'marca-pagina',
+      gravedad: popular ? 'media' : 'alta',
+      titulo: `La página dice ser de ${marca.nombre}`,
+      detalle: `Usa el nombre de ${marca.nombre}, pero su web oficial es ${marca.oficiales[0]}. Las tiendas falsas copian el nombre y el logotipo de marcas conocidas.`,
+    });
   }
 
   // Producto caro y muy imitado a un precio imposible.

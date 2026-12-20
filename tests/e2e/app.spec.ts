@@ -144,6 +144,11 @@ test('una tienda que no acepta devoluciones y no dice quién vende sale en rojo'
   expect(problemas).toEqual([]);
 });
 
+test('lo compartido desde otra app se comprueba al momento', async ({ page }) => {
+  await page.goto('/?texto=' + encodeURIComponent('Correos: su paquete está retenido, pague 1,99 € en https://correos-envio-pendiente.top/pago'));
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Probablemente es una estafa');
+});
+
 test('una captura de pantalla se lee en el móvil', async ({ page }) => {
   const problemas = vigilarConsola(page);
   await page.goto('/');

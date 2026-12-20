@@ -1,5 +1,6 @@
 import { deflateRawSync } from 'node:zlib';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { fechaArchivo, olvidarArchivo, primeraCopiaArchivada } from '../../worker/archivo';
 import { descomprimirZip, leerRanking } from '../../scripts/generar-popularidad';
 import { trocear } from '../../scripts/generar-listas';
 import { esPopular, olvidarPopularidad } from '../../worker/popularidad';
@@ -54,5 +55,29 @@ describe('lista de webs más visitadas', () => {
     const local = analizarEnlace('https://tienda-popular.es/p/1')!;
     const r = combinarInforme(local, { safeBrowsing: 'limpio', urlhaus: 'limpio', dominioCreado: null, popular: true });
     expect(r.comprobaciones.map((c) => c.id)).toContain('popular');
+  });
+});
+
+describe('archivo de Internet (dominios .es)', () => {
+  it('lee la primera copia y la guarda un día', async () => {
+    olvidarArchivo();
+    const pedir = vi.fn(async () => new Response('[["timestamp"],["20150312093000"]]'));
+    expect(await primeraCopiaArchivada('tienda-ejemplo.es', pedir as unknown as typeof fetch)).toBe('2015-03-12T09:30:00Z');
+    await primeraCopiaArchivada('tienda-ejemplo.es', pedir as unknown as typeof fetch);
+    expect(pedir).toHaveBeenCalledTimes(1);
+    expect(String((pedir.mock.calls[0] as unknown[])[0])).toContain('url=tienda-ejemplo.es');
+  });
+
+  it('sin copias o con errores no deduce nada', async () => {
+    olvidarArchivo();
+    expect(await primeraCopiaArchivada('nueva.es', (async () => new Response('[]')) as unknown as typeof fetch)).toBeNull();
+    expect(await primeraCopiaArchivada('otra.es', (async () => new Response('', { status: 503 })) as unknown as typeof fetch)).toBeNull();
+    expect(fechaArchivo('2015')).toBeNull();
+  });
+
+  it('se muestra como dato, sin contarlo como garantía', () => {
+    const local = analizarEnlace('https://tienda-ejemplo.es/')!;
+    const r = combinarInforme(local, { safeBrowsing: 'limpio', urlhaus: 'limpio', dominioCreado: null, archivadaDesde: '2015-03-12T09:30:00Z' }, new Date('2026-12-20'));
+    expect(r.comprobaciones.find((c) => c.id === 'archivo')?.texto).toBe('Hay copias de esta web en el archivo de Internet desde 2015.');
   });
 });

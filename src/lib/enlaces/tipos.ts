@@ -46,6 +46,8 @@ export interface InformeRemoto {
   listas?: 'listada' | 'limpio' | 'no_disponible';
   /** Entre las 100.000 webs más visitadas del mundo (lista Tranco); null si no se sabe. */
   popular?: boolean | null;
+  /** Primera copia de la web en el archivo de Internet (solo si no hay fecha de alta). */
+  archivadaDesde?: string | null;
   /** Segunda opinión de VirusTotal (solo en casos dudosos). */
   virustotal?: 'peligroso' | 'sospechoso' | 'limpio' | 'desconocido' | 'no_configurado' | 'no_consultado' | 'error';
   virustotalMotores?: number;
