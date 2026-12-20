@@ -10,9 +10,10 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build && npm run listas && npm run avisos",
+    "build": "tsc -b && vite build && npm run ocr && npm run listas && npm run avisos",
     "listas": "node --experimental-strip-types --no-warnings scripts/generar-listas.ts",
     "avisos": "node --experimental-strip-types --no-warnings scripts/generar-avisos.ts",
+    "ocr": "node --experimental-strip-types --no-warnings scripts/copiar-ocr.ts",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -20,8 +21,10 @@
   },
   "dependencies": {
     "@fontsource/atkinson-hyperlegible": "^5.3.1",
+    "@tesseract.js-data/spa": "^1.0.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "tesseract.js": "^7.0.0",
     "tldts": "^7.6.9"
   },
   "devDependencies": {

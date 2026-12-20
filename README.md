@@ -13,6 +13,10 @@ Kit de ciberseguridad **gratuito** para que cualquier persona, sin conocimientos
   - Dos veces al día, cada aviso nuevo de INCIBE se enlaza con su guía (palabras clave, sin IA) y la guía se marca como «Circula ahora».
   - Cada lunes, `.github/workflows/guias.yml` redacta con IA (GitHub Models, gratis) guías para los tipos de estafa nuevos. Una segunda consulta a la IA las revisa y unas reglas fijas las validan (sin enlaces ni teléfonos salvo el 017). Si pasan las pruebas, se publican solas.
   - En la app, esas guías indican que se redactaron automáticamente y enlazan al aviso original.
+- **Capturas de pantalla:** si no sabes copiar el mensaje, haz una captura y elígela. El texto se lee en el propio móvil (tesseract.js, alojado en la app) y la imagen no se envía.
+- **Teléfonos y cuentas:** avisa de números de pago (803, 806, 807, 905), números extranjeros y redes internacionales caras, y de cuentas bancarias (IBAN válidos) de otros países.
+- **Pregunta a alguien de confianza:** envía el resultado a un familiar por WhatsApp o el menú de compartir, con los enlaces desactivados para que nadie los pulse por error.
+- **Primeros pasos:** tarjeta de bienvenida la primera vez y dos ejemplos inventados para practicar.
 - **Accesible:** botón «Escuchar el resultado» (voz del propio móvil) y botón «Aa» para agrandar la letra.
 - **Me han estafado:** pasos ordenados según lo ocurrido y contacto con el 017 de INCIBE.
 - Se instala en el móvil como una app (PWA) y funciona sin conexión con las reglas locales.

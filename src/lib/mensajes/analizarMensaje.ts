@@ -1,6 +1,7 @@
 import { calcularVeredicto } from '../enlaces/analizarEnlace';
 import { sinTildes } from '../enlaces/punycode';
 import type { Senal, Veredicto } from '../enlaces/tipos';
+import { senalesIban, senalesTelefono } from './telefonosYCuentas';
 
 /**
  * Analiza el texto de un SMS, WhatsApp o correo buscando los trucos típicos de
@@ -151,17 +152,22 @@ const REGLAS: Regla[] = [
 /** Analiza el texto de un mensaje. Si no hay texto que analizar, no da señales. */
 /** Tamaño máximo que se analiza: un mensaje real cabe de sobra y así el tiempo está acotado. */
 export const MAX_TEXTO = 20_000;
+const PESO = { alta: 0, media: 1, baja: 2 } as const;
 
 export function analizarMensaje(texto: string): AnalisisMensaje {
   const normalizado = sinTildes(texto.slice(0, MAX_TEXTO).toLowerCase()).replace(/\s+/g, ' ');
   // Un enlace suelto (sin más texto) no es un mensaje. Se cuenta palabra a palabra
   // (sin expresiones que retrocedan, que se volverían lentísimas con textos raros).
   const palabras = normalizado.split(' ').filter((p) => p && !/\.[a-z]{2,}/.test(p.slice(0, 300)));
-  if (palabras.length < 3) return { veredicto: 'verde', senales: [] };
+  // Teléfonos y cuentas se miran siempre: alguien puede pegar solo un número.
+  const extra = [...senalesTelefono(texto, normalizado), ...senalesIban(texto)];
+  if (palabras.length < 3) return { veredicto: calcularVeredicto(extra, false), senales: extra };
 
   const senales: Senal[] = REGLAS.filter((regla) => regla.condiciones.every((c) => c.test(normalizado))).map(
     ({ id, gravedad, titulo, detalle }) => ({ id: `mensaje-${id}`, gravedad, titulo, detalle }),
   );
+  senales.push(...extra);
+  senales.sort((a, b) => PESO[a.gravedad] - PESO[b.gravedad]);
 
   // Varias señales medias juntas (prisa + miedo + dinero…) son el patrón de casi
   // todas las estafas: se trata como peligro claro.

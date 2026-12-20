@@ -1,6 +1,7 @@
 import type { AnalisisEnlace, Veredicto } from '../lib/enlaces/tipos';
 import type { AnalisisMensaje } from '../lib/mensajes/analizarMensaje';
 import { guiaParaSenales } from '../lib/avisos/guias';
+import { PreguntarConfianza } from '../componentes/PreguntarConfianza';
 import { IconoAprender } from '../componentes/Iconos';
 import {
   IconoAviso,
@@ -27,6 +28,8 @@ interface Props {
   sinListas: boolean;
   /** Abre la guía que explica el engaño detectado. */
   verGuia: (id: string) => void;
+  /** Lo que pegó la persona (para enviarlo a alguien de confianza). */
+  textoOriginal: string;
   analizarCompra: (analisis: AnalisisEnlace) => void;
 }
 
@@ -75,14 +78,14 @@ const PASOS_TEXTO: Record<Veredicto, { titulo: string; texto?: string }[]> = {
   ],
 };
 
-export function Resultado({ ir, analisis: analisisEnlace, mensaje, totalEnlaces, consultando, sinListas, verGuia, analizarCompra }: Props) {
+export function Resultado({ ir, analisis: analisisEnlace, mensaje, totalEnlaces, consultando, sinListas, verGuia, textoOriginal, analizarCompra }: Props) {
   const soloTexto = !analisisEnlace;
   const analisis: AnalisisEnlace | null =
     analisisEnlace ??
     (mensaje && mensaje.senales.length > 0
       ? { enlace: '', servidor: '', dominio: '', veredicto: mensaje.veredicto, senales: mensaje.senales, comprobaciones: [] }
       : null);
-  if (!analisis) return <SinEnlace ir={ir} />;
+  if (!analisis) return <SinEnlace ir={ir} mensaje={textoOriginal} />;
   const pasos = soloTexto ? PASOS_TEXTO : PASOS;
   const guia = analisis.veredicto !== 'verde' ? guiaParaSenales(analisis.senales) : undefined;
 
@@ -170,6 +173,8 @@ export function Resultado({ ir, analisis: analisisEnlace, mensaje, totalEnlaces,
         </ul>
       </section>
 
+      {!consultando && <PreguntarConfianza veredicto={textos.titulo} mensaje={textoOriginal} />}
+
       {guia && (
         <button className="boton boton-secundario" onClick={() => verGuia(guia.id)}>
           <IconoAprender color="var(--azul)" /> Cómo funciona este engaño
@@ -234,7 +239,7 @@ export function Resultado({ ir, analisis: analisisEnlace, mensaje, totalEnlaces,
   );
 }
 
-function SinEnlace({ ir }: { ir: Navegar }) {
+function SinEnlace({ ir, mensaje }: { ir: Navegar; mensaje: string }) {
   return (
     <main className="pantalla">
       <button className="boton-volver" onClick={() => ir('comprobar')}>
@@ -255,6 +260,7 @@ function SinEnlace({ ir }: { ir: Navegar }) {
           <li><IconoExclamacion tamano={20} color="var(--ambar)" /><span>Dice ser un familiar con un número nuevo y te pide un favor urgente.</span></li>
         </ul>
       </section>
+      <PreguntarConfianza veredicto="No vemos trucos conocidos, pero tengo dudas" mensaje={mensaje} />
       <button className="boton boton-principal empujar-abajo" onClick={() => ir('inicio')}>
         Listo
       </button>

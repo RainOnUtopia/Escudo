@@ -122,3 +122,18 @@ export const IconoCarrito = (p: Props) => (
     <path d="M2 3h3l2.7 12.4a1 1 0 0 0 1 .8h9.6a1 1 0 0 0 1-.8L21 7H6" />
   </Svg>
 );
+
+export const IconoImagen = (p: Props) => (
+  <Svg {...p}>
+    <rect x="3" y="3" width="18" height="18" rx="2" />
+    <circle cx="9" cy="9" r="2" />
+    <path d="M21 15l-5-5L5 21" />
+  </Svg>
+);
+
+export const IconoCompartir = (p: Props) => (
+  <Svg {...p}>
+    <path d="M21 12c0 4.4-4 8-9 8-1.5 0-3-.3-4.2-.9L3 20l1.1-3.8C3.4 15 3 13.5 3 12c0-4.4 4-8 9-8s9 3.6 9 8z" />
+    <path d="M8 12h.01M12 12h.01M16 12h.01" />
+  </Svg>
+);

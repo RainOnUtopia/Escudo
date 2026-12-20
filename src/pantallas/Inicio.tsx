@@ -1,4 +1,15 @@
+import { useState } from 'react';
 import { IconoAprender, IconoCirculoAlerta, IconoEscudo, IconoLupa } from '../componentes/Iconos';
+
+const CLAVE_BIENVENIDA = 'defensa:bienvenida-vista';
+
+function bienvenidaVista(): boolean {
+  try {
+    return window.localStorage.getItem(CLAVE_BIENVENIDA) === '1';
+  } catch {
+    return false;
+  }
+}
 import type { Navegar } from '../navegacion';
 
 interface Props {
@@ -8,6 +19,17 @@ interface Props {
 }
 
 export function Inicio({ ir, letraGrande, cambiarLetra }: Props) {
+  const [verBienvenida, setVerBienvenida] = useState(() => !bienvenidaVista());
+
+  function cerrarBienvenida() {
+    setVerBienvenida(false);
+    try {
+      window.localStorage.setItem(CLAVE_BIENVENIDA, '1');
+    } catch {
+      // Sin almacenamiento: se volverá a mostrar la próxima vez.
+    }
+  }
+
   return (
     <main className="pantalla">
       <header className="cabecera">
@@ -30,6 +52,21 @@ export function Inicio({ ir, letraGrande, cambiarLetra }: Props) {
         <h1 tabIndex={-1}>¿Has recibido algo raro o vas a comprar algo?</h1>
         <p className="subtitulo">Pega el mensaje o el enlace y te decimos si es de fiar.</p>
       </div>
+
+      {verBienvenida && (
+        <section className="bienvenida" aria-labelledby="titulo-bienvenida">
+          <h2 id="titulo-bienvenida">Así funciona</h2>
+          <ol>
+            <li>Copia el mensaje que te ha llegado, el enlace de una tienda o haz una captura de pantalla.</li>
+            <li>Pulsa «Comprobar algo» y pégalo.</li>
+            <li>Te decimos si hay señales de engaño y qué hacer, con palabras sencillas.</li>
+          </ol>
+          <p className="nota">Es gratis, no necesita cuenta y no guarda lo que compruebas.</p>
+          <button type="button" className="boton boton-secundario" onClick={cerrarBienvenida}>
+            Entendido
+          </button>
+        </section>
+      )}
 
       <button className="accion-grande" onClick={() => ir('comprobar')}>
         <IconoLupa tamano={40} color="#fff" />
