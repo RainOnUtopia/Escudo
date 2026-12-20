@@ -7,6 +7,7 @@
 import { comprobar, type EnvComprobar } from './comprobar';
 import { error, json } from './http';
 import { infoListas } from './listas';
+import { analizarCondiciones } from './condiciones';
 import { analizarProducto, type EnvProducto } from './producto';
 
 interface Env extends EnvComprobar, EnvProducto {
@@ -52,6 +53,13 @@ async function atender(request: Request, env: Env, ctx: ExecutionContext): Promi
       return error(405, 'método no permitido', { Allow: 'POST' });
     }
     return analizarProducto(request, env, ctx);
+  }
+
+  if (pathname === '/api/condiciones') {
+    if (request.method !== 'POST') {
+      return error(405, 'método no permitido', { Allow: 'POST' });
+    }
+    return analizarCondiciones(request);
   }
 
   // Diagnóstico: dice si las claves y la IA están configuradas, sin mostrar ninguna clave.

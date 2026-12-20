@@ -6,6 +6,8 @@ import {
   FORMULARIOS,
   HOSTING_GRATUITO,
   MARCAS,
+  PARAMETROS_AFILIADOS,
+  PISTAS_PAGINA_ANUNCIO,
   PALABRAS_SENSIBLES,
   TERMINACIONES_RIESGO,
   type Marca,
@@ -187,6 +189,9 @@ export function analizarEnlace(entrada: string): AnalisisEnlace | null {
     });
   }
 
+  // 10. Embudos de publicidad: páginas de anuncio y enlaces de afiliados.
+  if (!oficial) senales.push(...senalesPublicidadEnlace(url, datos.subdomain ?? '', nombreDominio));
+
   return {
     enlace: url.href,
     servidor,
@@ -195,6 +200,49 @@ export function analizarEnlace(entrada: string): AnalisisEnlace | null {
     senales: ordenar(senales),
     comprobaciones,
   };
+}
+
+/** Señales de que el enlace lleva a una página de anuncio y no a una tienda normal. */
+function senalesPublicidadEnlace(url: URL, subdominio: string, nombreDominio: string): Senal[] {
+  const senales: Senal[] = [];
+  const parametros = [...url.searchParams.keys()].map((p) => p.toLowerCase());
+  const afiliado =
+    parametros.some((p) => PARAMETROS_AFILIADOS.includes(p)) ||
+    ['aff', 'affiliate', 'afiliado'].includes((url.searchParams.get('utm_source') ?? '').toLowerCase());
+
+  const trozosSub = subdominio.toLowerCase().split('.');
+  const trozosDominio = nombreDominio.toLowerCase().split('-');
+  const trozosRuta = url.pathname.toLowerCase().split(/[/\-_.]/).filter(Boolean);
+  const ruta = url.pathname.toLowerCase();
+  const pistas = [
+    trozosSub.some((s) => PISTAS_PAGINA_ANUNCIO.subdominios.includes(s)),
+    PISTAS_PAGINA_ANUNCIO.palabrasDominio.some((p) => trozosDominio.includes(p) || nombreDominio.includes(p)),
+    PISTAS_PAGINA_ANUNCIO.palabrasRuta.some((p) => (p.includes('-') ? ruta.includes(p) : trozosRuta.includes(p))),
+  ].filter(Boolean).length;
+
+  if (pistas >= 2 || (pistas >= 1 && afiliado)) {
+    senales.push({
+      id: 'pagina-anuncio',
+      gravedad: 'media',
+      titulo: 'Parece una página de anuncio',
+      detalle: 'La dirección tiene la forma de las páginas que imitan noticias o reseñas para vender un producto. Suelen exagerar o inventar.',
+    });
+  } else if (pistas === 1 && !afiliado) {
+    senales.push({
+      id: 'posible-anuncio',
+      gravedad: 'baja',
+      titulo: 'Podría ser una página de anuncio',
+      detalle: 'El nombre de la web es típico de páginas que solo existen para vender un producto con publicidad.',
+    });
+  } else if (afiliado) {
+    senales.push({
+      id: 'enlace-afiliado',
+      gravedad: 'baja',
+      titulo: 'Viene de un anuncio de afiliados',
+      detalle: 'El enlace lleva códigos de redes que cobran comisión por cada venta. Es habitual en la publicidad engañosa.',
+    });
+  }
+  return senales;
 }
 
 /** Convierte lo que pega la persona en una URL válida http(s), o null. */

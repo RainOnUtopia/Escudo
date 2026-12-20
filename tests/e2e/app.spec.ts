@@ -82,6 +82,68 @@ test('una web oficial sale en verde', async ({ page }) => {
   await expect(page.getByText('Es la web oficial de Renfe.')).toBeVisible();
 });
 
+test('un anuncio disfrazado con su enlace corto de Google sale en rojo', async ({ page }) => {
+  const problemas = vigilarConsola(page);
+  await page.route('**/api/producto', (r) =>
+    r.fulfill({ json: { estadoPagina: 'no_es_tienda', estadoIA: 'no_usada', datos: null, publicidad: ['publirreportaje', 'urgencia'] } }),
+  );
+  await page.goto('/');
+  await page.getByRole('button', { name: /Comprobar algo/ }).click();
+  await page
+    .getByLabel('Pega aquí el mensaje o el enlace')
+    .fill('lp.ratgeber-gadgets.com/fgu-adv-es-v9?rtkcid=6aee326a&rtkcmpid=6ae8ec78 https://share.google/PO6GlRNQWc3zSxyLR');
+  await page.getByRole('button', { name: 'Comprobar', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mejor no compres aquí');
+  await expect(page.getByText('Es un anuncio disfrazado')).toBeVisible();
+  await expect(page.getByText('Se hace pasar por Google')).toBeHidden();
+  await accesible(page);
+  expect(problemas).toEqual([]);
+});
+
+test('una tienda que no deja leer su página no sale en verde', async ({ page }) => {
+  await page.route('**/api/producto', (r) => r.fulfill({ json: { estadoPagina: 'bloqueada', estadoIA: 'no_usada', datos: null } }));
+  await page.goto('/');
+  await page.getByRole('button', { name: /Comprobar algo/ }).click();
+  await page.getByLabel('Pega aquí el mensaje o el enlace').fill('https://www.joom.com/es/products/6748207b0f8f210197c9a281');
+  await page.getByRole('button', { name: 'Comprobar', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('No podemos asegurar que sea fiable');
+  await expect(page.getByText('No hemos podido ver el producto')).toBeVisible();
+  await accesible(page);
+});
+
+test('una tienda que no acepta devoluciones y no dice quién vende sale en rojo', async ({ page }) => {
+  const problemas = vigilarConsola(page);
+  await page.route('**/api/producto', (r) =>
+    r.fulfill({
+      json: {
+        estadoPagina: 'leida', estadoIA: 'ok', publicidad: [], tecnicas: ['dropshipping'], plataforma: null,
+        urlFinal: 'https://lamparas-ejemplo.com/p/1', paginasCondiciones: ['https://lamparas-ejemplo.com/devoluciones', 'https://lamparas-ejemplo.com/aviso-legal'],
+        datos: {
+          producto: 'Lámpara solar', precio: 19.9, moneda: 'EUR', gastosEnvio: 0, entregaDiasMin: null, entregaDiasMax: null,
+          formasPago: ['tarjeta'], vendedor: null, notaVendedor: null, opinionesProducto: 120, notaProducto: 4.8, devolucionDias: null,
+        },
+      },
+    }),
+  );
+  await page.route('**/api/condiciones', async (r) => {
+    const { pagina } = r.request().postDataJSON() as { pagina: string };
+    const legal = pagina.endsWith('aviso-legal');
+    await r.fulfill({
+      json: { leida: true, hallazgos: legal ? [] : ['sin-devoluciones'], devolucionDias: null, entregaDiasMax: 25, empresa: false, esLegal: legal },
+    });
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: /Comprobar algo/ }).click();
+  await page.getByLabel('Pega aquí el mensaje o el enlace').fill('https://lamparas-ejemplo.com/p/1');
+  await page.getByRole('button', { name: 'Comprobar', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mejor no compres aquí');
+  await expect(page.getByRole('heading', { name: 'Sus condiciones' })).toBeVisible();
+  await expect(page.getByText('Devoluciones: dicen que no las aceptan')).toBeVisible();
+  await expect(page.getByText('No aceptan devoluciones', { exact: true })).toBeVisible();
+  await accesible(page);
+  expect(problemas).toEqual([]);
+});
+
 test('una captura de pantalla se lee en el móvil', async ({ page }) => {
   const problemas = vigilarConsola(page);
   await page.goto('/');

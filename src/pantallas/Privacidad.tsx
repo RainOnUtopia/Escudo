@@ -36,7 +36,10 @@ export function Privacidad({ ir }: { ir: Navegar }) {
             En los casos dudosos se pregunta a VirusTotal, pero solo el nombre de la web (por ejemplo, «tienda-ejemplo.com»),
             nunca el enlace completo.
           </li>
-          <li>Si el enlace es de una tienda, nuestro servidor lee esa página para resumirte el envío, el precio y las formas de pago.</li>
+          <li>
+            Si el enlace es de una tienda, nuestro servidor lee esa página y sus condiciones (envíos, devoluciones, aviso legal) para
+            resumirte el envío, el precio, las formas de pago y las garantías.
+          </li>
         </ul>
       </section>
 
