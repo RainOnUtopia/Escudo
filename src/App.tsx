@@ -13,6 +13,7 @@ import { Comprobar } from './pantallas/Comprobar';
 import { Estafado } from './pantallas/Estafado';
 import { Inicio } from './pantallas/Inicio';
 import { Privacidad } from './pantallas/Privacidad';
+import { Avisos } from './pantallas/Avisos';
 import { Resultado } from './pantallas/Resultado';
 import { ResultadoCompra } from './pantallas/ResultadoCompra';
 
@@ -65,6 +66,7 @@ export default function App() {
   const [totalEnlaces, setTotalEnlaces] = useState(0);
   const [consultando, setConsultando] = useState(false);
   const [sinListas, setSinListas] = useState(false);
+  const [guiaAbierta, setGuiaAbierta] = useState<string | undefined>(undefined);
   const [compraTienda, setCompraTienda] = useState<Tienda | undefined>(undefined);
   const [compraInforme, setCompraInforme] = useState<InformeProducto | null>(null);
   const [compraCargando, setCompraCargando] = useState(false);
@@ -83,6 +85,7 @@ export default function App() {
 
   const ir = useCallback((destino: Pantalla) => {
     window.history.pushState({ pantalla: destino }, '');
+    if (destino !== 'avisos') setGuiaAbierta(undefined);
     setPantalla(destino);
   }, []);
 
@@ -194,6 +197,10 @@ export default function App() {
           totalEnlaces={totalEnlaces}
           consultando={consultando}
           sinListas={sinListas}
+          verGuia={(id) => {
+            setGuiaAbierta(id);
+            ir('avisos');
+          }}
           analizarCompra={(a) => void revisarEnlace(a, { forzarCompra: true, consultarListas: false })}
         />
       );
@@ -207,6 +214,8 @@ export default function App() {
       return <Estafado ir={ir} />;
     case 'privacidad':
       return <Privacidad ir={ir} />;
+    case 'avisos':
+      return <Avisos ir={ir} guiaAbierta={guiaAbierta} />;
     default:
       return <Inicio ir={ir} letraGrande={letraGrande} cambiarLetra={() => setLetraGrande((g) => !g)} />;
   }

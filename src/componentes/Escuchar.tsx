@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { IconoAltavoz } from './Iconos';
 
 /** Botón que lee un texto en voz alta con la voz del propio móvil (gratis, sin internet). */
-export function Escuchar({ texto }: { texto: string }) {
+export function Escuchar({ texto, etiqueta = 'Escuchar el resultado' }: { texto: string; etiqueta?: string }) {
   const disponible = typeof window !== 'undefined' && 'speechSynthesis' in window;
   const [hablando, setHablando] = useState(false);
 
@@ -32,7 +32,7 @@ export function Escuchar({ texto }: { texto: string }) {
 
   return (
     <button type="button" className="boton boton-secundario" onClick={alternar} aria-pressed={hablando}>
-      <IconoAltavoz color="var(--azul)" /> {hablando ? 'Parar' : 'Escuchar el resultado'}
+      <IconoAltavoz color="var(--azul)" /> {hablando ? 'Parar' : etiqueta}
     </button>
   );
 }

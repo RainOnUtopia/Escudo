@@ -1,5 +1,7 @@
 import type { AnalisisEnlace, Veredicto } from '../lib/enlaces/tipos';
 import type { AnalisisMensaje } from '../lib/mensajes/analizarMensaje';
+import { guiaParaSenales } from '../lib/avisos/guias';
+import { IconoAprender } from '../componentes/Iconos';
 import {
   IconoAviso,
   IconoCheck,
@@ -23,6 +25,8 @@ interface Props {
   consultando: boolean;
   /** No se pudo consultar el servidor (sin conexión o servicio caído). */
   sinListas: boolean;
+  /** Abre la guía que explica el engaño detectado. */
+  verGuia: (id: string) => void;
   analizarCompra: (analisis: AnalisisEnlace) => void;
 }
 
@@ -71,7 +75,7 @@ const PASOS_TEXTO: Record<Veredicto, { titulo: string; texto?: string }[]> = {
   ],
 };
 
-export function Resultado({ ir, analisis: analisisEnlace, mensaje, totalEnlaces, consultando, sinListas, analizarCompra }: Props) {
+export function Resultado({ ir, analisis: analisisEnlace, mensaje, totalEnlaces, consultando, sinListas, verGuia, analizarCompra }: Props) {
   const soloTexto = !analisisEnlace;
   const analisis: AnalisisEnlace | null =
     analisisEnlace ??
@@ -80,6 +84,7 @@ export function Resultado({ ir, analisis: analisisEnlace, mensaje, totalEnlaces,
       : null);
   if (!analisis) return <SinEnlace ir={ir} />;
   const pasos = soloTexto ? PASOS_TEXTO : PASOS;
+  const guia = analisis.veredicto !== 'verde' ? guiaParaSenales(analisis.senales) : undefined;
 
   const v = analisis.veredicto;
   const textos = TEXTOS[v];
@@ -164,6 +169,12 @@ export function Resultado({ ir, analisis: analisisEnlace, mensaje, totalEnlaces,
           )}
         </ul>
       </section>
+
+      {guia && (
+        <button className="boton boton-secundario" onClick={() => verGuia(guia.id)}>
+          <IconoAprender color="var(--azul)" /> Cómo funciona este engaño
+        </button>
+      )}
 
       {v === 'verde' && (
         <div className="aviso" style={{ background: 'var(--azul-claro)', borderColor: '#c7d7fe' }}>
