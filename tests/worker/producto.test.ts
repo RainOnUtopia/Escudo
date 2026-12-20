@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { combinarDatos, pedirDatosIA, sanearRespuestaIA, type ServicioIA } from '../../worker/ia';
 import {
   decodificarEntidades,
@@ -10,7 +10,7 @@ import {
   numero,
   pareceTienda,
 } from '../../worker/pagina';
-import { analizarProducto } from '../../worker/producto';
+import { analizarProducto, olvidarMemoriaProductos } from '../../worker/producto';
 import { consultarRdap, olvidarListaRdap } from '../../worker/rdap';
 import type { InformeProducto } from '../../src/lib/compras/tipos';
 
@@ -241,9 +241,11 @@ describe('POST /api/producto', () => {
   const pedir = (cuerpo: unknown, origen = 'https://escudo.ejemplo.dev') =>
     new Request('https://escudo.ejemplo.dev/api/producto', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Origin: origen },
+      headers: { 'Content-Type': 'application/json', Origin: origen, 'CF-Connecting-IP': `203.0.113.${++ip % 250}` },
       body: JSON.stringify(cuerpo),
     });
+  let ip = 0;
+  beforeEach(() => olvidarMemoriaProductos());
 
   it('lee la página, completa con la IA y no envía el seguimiento a la tienda', async () => {
     const fetcher = vi.fn(async () => respuestaHtml(HTML_PRODUCTO));
@@ -358,7 +360,7 @@ describe('pareceTienda: funciona con cualquier tienda, no solo con las conocidas
     const r = await analizarProducto(
       new Request('https://escudo.ejemplo.dev/api/producto', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Origin: 'https://escudo.ejemplo.dev' },
         body: JSON.stringify({ enlace: 'https://www.periodico-ejemplo.es/noticia/123' }),
       }),
       { AI: { run } },
@@ -377,7 +379,7 @@ describe('pareceTienda: funciona con cualquier tienda, no solo con las conocidas
     const r = await analizarProducto(
       new Request('https://escudo.ejemplo.dev/api/producto', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Origin: 'https://escudo.ejemplo.dev' },
         body: JSON.stringify({ enlace: 'https://jabones-de-maria.es/lavanda' }),
       }),
       { AI: { run } },

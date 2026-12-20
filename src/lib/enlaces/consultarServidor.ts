@@ -28,6 +28,7 @@ function esInforme(datos: unknown): datos is InformeRemoto {
   return (
     typeof d.safeBrowsing === 'string' &&
     typeof d.urlhaus === 'string' &&
-    (d.dominioCreado === null || typeof d.dominioCreado === 'string')
+    (d.dominioCreado === null || typeof d.dominioCreado === 'string') &&
+    (d.destino === undefined || d.destino === null || typeof d.destino === 'string')
   );
 }

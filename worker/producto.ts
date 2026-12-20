@@ -9,6 +9,7 @@
  */
 import type { InformeProducto } from '../src/lib/compras/tipos';
 import { combinarDatos, pedirDatosIA, type ServicioIA } from './ia';
+import { claveCliente, error, json, LimitePeticiones, leerPeticionJson, sha256 } from './http';
 import { descargarPagina, esDireccionPublica, extraerDatosEstructurados, htmlATexto, limpiarEnlace, pareceTienda } from './pagina';
 
 export interface EnvProducto {
@@ -16,6 +17,8 @@ export interface EnvProducto {
 }
 
 const CACHE_SEGUNDOS = 6 * 60 * 60;
+// Leer una página gasta cuota de IA: 12 por minuto y persona.
+const limite = new LimitePeticiones(12, 60_000);
 
 export async function analizarProducto(
   request: Request,
@@ -23,15 +26,14 @@ export async function analizarProducto(
   ctx: Pick<ExecutionContext, 'waitUntil'>,
   fetcher: typeof fetch = fetch,
 ): Promise<Response> {
-  const origen = request.headers.get('Origin');
-  if (origen && origen !== new URL(request.url).origin) return error(403, 'origen no permitido');
-  if (!request.headers.get('Content-Type')?.includes('application/json')) return error(415, 'se espera JSON');
-  const cuerpo = await request.text();
-  if (cuerpo.length > 4096) return error(413, 'petición demasiado grande');
+  const espera = limite.comprobar(claveCliente(request));
+  if (espera > 0) return error(429, 'demasiadas peticiones', { 'Retry-After': String(espera) });
+
+  const datos = await leerPeticionJson(request, 4096);
+  if (datos instanceof Response) return datos;
 
   let enlace: URL;
   try {
-    const datos = JSON.parse(cuerpo) as { enlace?: unknown };
     if (typeof datos.enlace !== 'string' || datos.enlace.length > 4096) throw new Error();
     enlace = limpiarEnlace(new URL(datos.enlace));
   } catch {
@@ -39,10 +41,21 @@ export async function analizarProducto(
   }
   if (!esDireccionPublica(enlace)) return responder({ estadoPagina: 'no_valida', estadoIA: 'no_usada', datos: null });
 
+  const huella = await sha256(enlace.href);
+  const enMemoria = recuperar(huella);
+  if (enMemoria) return responder(enMemoria);
   const cache = typeof caches !== 'undefined' ? caches.default : null;
-  const claveCache = new Request(`https://cache.defensa.invalid/producto/${await sha256(enlace.href)}`);
+  const claveCache = new Request(`https://cache.defensa.invalid/producto/${huella}`);
   const guardado = await cache?.match(claveCache);
   if (guardado) return responder(await guardado.json<InformeProducto>());
+
+  const guardar = (informe: InformeProducto) => {
+    recordar(huella, informe);
+    if (cache) {
+      const copia = new Response(JSON.stringify(informe), { headers: { 'Cache-Control': `max-age=${CACHE_SEGUNDOS}` } });
+      ctx.waitUntil(cache.put(claveCache, copia));
+    }
+  };
 
   const pagina = await descargarPagina(enlace, { fetcher });
   if (pagina.estado !== 'ok') return responder({ estadoPagina: pagina.estado, estadoIA: 'no_usada', datos: null });
@@ -52,7 +65,7 @@ export async function analizarProducto(
   // Si no es una tienda (una noticia, un banco, una web pública…), no se gasta la IA.
   if (!pareceTienda(pagina.html, estructurados)) {
     const informe: InformeProducto = { estadoPagina: 'no_es_tienda', estadoIA: 'no_usada', datos: null };
-    if (cache) ctx.waitUntil(cache.put(claveCache, new Response(JSON.stringify(informe), { headers: { 'Cache-Control': `max-age=${CACHE_SEGUNDOS}` } })));
+    guardar(informe);
     return responder(informe);
   }
 
@@ -66,28 +79,37 @@ export async function analizarProducto(
   const informe: InformeProducto = { estadoPagina: 'leida', estadoIA, datos: combinarDatos(estructurados, datosIA) };
 
   // Solo se guarda si la IA respondió (o no hacía falta): así un fallo puntual no se repite.
-  if (cache && estadoIA !== 'no_disponible') {
-    ctx.waitUntil(
-      cache.put(claveCache, new Response(JSON.stringify(informe), { headers: { 'Cache-Control': `max-age=${CACHE_SEGUNDOS}` } })),
-    );
-  }
+  if (estadoIA !== 'no_disponible') guardar(informe);
   return responder(informe);
 }
 
-async function sha256(texto: string): Promise<string> {
-  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(texto));
-  return [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, '0')).join('');
-}
-
 function responder(informe: InformeProducto): Response {
-  return new Response(JSON.stringify(informe), {
-    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
-  });
+  return json(informe);
 }
 
-function error(estado: number, mensaje: string): Response {
-  return new Response(JSON.stringify({ error: mensaje }), {
-    status: estado,
-    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
-  });
+/**
+ * Copia en memoria de los últimos resultados. La caché de Cloudflare no funciona
+ * en direcciones *.workers.dev; esta sí, aunque solo dentro de cada copia del Worker.
+ */
+const memoria = new Map<string, { informe: InformeProducto; caduca: number }>();
+const MAX_MEMORIA = 300;
+
+function recordar(clave: string, informe: InformeProducto): void {
+  if (memoria.size >= MAX_MEMORIA) memoria.delete(memoria.keys().next().value!);
+  memoria.set(clave, { informe, caduca: Date.now() + CACHE_SEGUNDOS * 1000 });
+}
+
+function recuperar(clave: string): InformeProducto | null {
+  const guardado = memoria.get(clave);
+  if (!guardado) return null;
+  if (guardado.caduca < Date.now()) {
+    memoria.delete(clave);
+    return null;
+  }
+  return guardado.informe;
+}
+
+/** Solo para las pruebas. */
+export function olvidarMemoriaProductos(): void {
+  memoria.clear();
 }

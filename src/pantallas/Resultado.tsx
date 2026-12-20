@@ -172,6 +172,12 @@ export function Resultado({ ir, analisis: analisisEnlace, mensaje, totalEnlaces,
             Enlace analizado{totalEnlaces > 1 ? ` (el más sospechoso de ${totalEnlaces})` : ''}
           </h2>
           <p className="enlace-analizado">{analisis.enlace}</p>
+          {analisis.destino && (
+            <>
+              <p className="nota">Lleva a:</p>
+              <p className="enlace-analizado">{analisis.destino}</p>
+            </>
+          )}
         </section>
       )}
 

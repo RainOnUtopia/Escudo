@@ -30,6 +30,8 @@ export interface AnalisisEnlace {
   veredicto: Veredicto;
   senales: Senal[];
   comprobaciones: Comprobacion[];
+  /** Si era un enlace acortado: la dirección a la que lleva de verdad. */
+  destino?: string;
 }
 
 /** Respuesta de la función del servidor (/api/comprobar). */
@@ -38,4 +40,6 @@ export interface InformeRemoto {
   urlhaus: 'malware' | 'limpio' | 'no_configurado' | 'error';
   /** Fecha de alta del dominio en formato ISO, o null si no se pudo saber. */
   dominioCreado: string | null;
+  /** Si el enlace era acortado: adónde lleva (lo pregunta el servidor al acortador). */
+  destino?: string | null;
 }

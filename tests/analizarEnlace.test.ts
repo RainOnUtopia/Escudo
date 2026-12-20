@@ -208,3 +208,16 @@ describe('mejoras de la auditoría (diciembre de 2026)', () => {
     expect(ids('https://exemple-botiga.com/pagament')).toContain('palabras');
   });
 });
+
+describe('enlaces acortados con destino conocido', () => {
+  it('analiza el destino y quita el aviso de «no se ve adónde lleva»', async () => {
+    const { combinarInforme } = await import('../src/lib/enlaces/combinarInforme');
+    const local = analizarEnlace('https://bit.ly/abc')!;
+    const r = combinarInforme(local, { safeBrowsing: 'limpio', urlhaus: 'limpio', dominioCreado: null, destino: 'https://correos-envio.top/pago' });
+    expect(r.destino).toBe('https://correos-envio.top/pago');
+    expect(r.senales.map((s) => s.id)).not.toContain('acortador');
+    expect(r.veredicto).toBe('rojo');
+    const bueno = combinarInforme(local, { safeBrowsing: 'limpio', urlhaus: 'limpio', dominioCreado: '2001-01-01', destino: 'https://www.correos.es/es/es/herramientas/localizador' });
+    expect(bueno.veredicto).toBe('verde');
+  });
+});
