@@ -197,6 +197,7 @@ export default function App() {
           totalEnlaces={totalEnlaces}
           consultando={consultando}
           sinListas={sinListas}
+          textoOriginal={texto}
           verGuia={(id) => {
             setGuiaAbierta(id);
             ir('avisos');
@@ -206,7 +207,7 @@ export default function App() {
       );
     case 'compra':
       return analisis ? (
-        <ResultadoCompra ir={ir} enlace={analisis} tienda={compraTienda} informe={compraInforme} cargando={compraCargando} />
+        <ResultadoCompra ir={ir} enlace={analisis} textoOriginal={texto} tienda={compraTienda} informe={compraInforme} cargando={compraCargando} />
       ) : (
         <Inicio ir={ir} letraGrande={letraGrande} cambiarLetra={() => setLetraGrande((g) => !g)} />
       );

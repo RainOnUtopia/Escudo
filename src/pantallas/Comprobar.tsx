@@ -1,5 +1,6 @@
-import { useState, type FormEvent } from 'react';
-import { IconoCandado, IconoPegar, IconoVolver } from '../componentes/Iconos';
+import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { IconoCandado, IconoImagen, IconoPegar, IconoVolver } from '../componentes/Iconos';
+import { leerTextoDeImagen } from '../lib/ocr/leerImagen';
 import type { Navegar } from '../navegacion';
 
 interface Props {
@@ -8,9 +9,44 @@ interface Props {
   alComprobar: (texto: string) => void;
 }
 
+/** Ejemplos inventados para ver cómo funciona la app sin arriesgar nada. */
+const EJEMPLOS = [
+  {
+    etiqueta: 'Un SMS de paquete retenido',
+    texto: 'Correos: su paquete está retenido por falta de pago de 1,99 € de tasas. Abónelo en las próximas 24 h en correos-envio-pendiente.top/pago o será devuelto.',
+  },
+  {
+    etiqueta: 'Un WhatsApp de «Hola mamá»',
+    texto: 'Hola mamá, se me ha roto el móvil y este es mi número nuevo. ¿Me puedes hacer un Bizum de 480 € urgente? Mañana te lo devuelvo.',
+  },
+];
+
 export function Comprobar({ ir, textoInicial, alComprobar }: Props) {
   const [texto, setTexto] = useState(textoInicial);
   const [error, setError] = useState('');
+  const [leyendo, setLeyendo] = useState<number | null>(null);
+  const selectorImagen = useRef<HTMLInputElement>(null);
+
+  async function leerCaptura(evento: ChangeEvent<HTMLInputElement>) {
+    const imagen = evento.target.files?.[0];
+    evento.target.value = '';
+    if (!imagen) return;
+    setError('');
+    setLeyendo(0);
+    try {
+      const leido = await leerTextoDeImagen(imagen, (fraccion) => setLeyendo(fraccion));
+      if (leido.replace(/\s/g, '').length < 10) {
+        setError('No hemos podido leer texto en la imagen. Prueba con una captura más nítida o copia el mensaje.');
+        return;
+      }
+      setTexto(leido);
+      alComprobar(leido);
+    } catch {
+      setError('No hemos podido leer la imagen. Prueba con una captura de pantalla (no una foto) o copia el mensaje.');
+    } finally {
+      setLeyendo(null);
+    }
+  }
   const puedePegar = typeof navigator !== 'undefined' && Boolean(navigator.clipboard?.readText);
 
   async function pegar() {
@@ -72,6 +108,54 @@ export function Comprobar({ ir, textoInicial, alComprobar }: Props) {
           Comprobar
         </button>
       </form>
+
+      <section className="bloque" aria-labelledby="titulo-captura">
+        <h2 id="titulo-captura" className="solo-lectores">Comprobar una captura</h2>
+        <input
+          ref={selectorImagen}
+          type="file"
+          accept="image/*"
+          className="solo-lectores"
+          tabIndex={-1}
+          aria-hidden="true"
+          onChange={(e) => void leerCaptura(e)}
+        />
+        <button
+          type="button"
+          className="boton boton-secundario"
+          onClick={() => selectorImagen.current?.click()}
+          disabled={leyendo !== null}
+        >
+          <IconoImagen color="var(--azul)" /> Comprobar una captura de pantalla
+        </button>
+        {leyendo !== null ? (
+          <p className="cargando" role="status">
+            Leyendo la captura… {leyendo > 0 ? `${Math.round(leyendo * 100)} %` : '(la primera vez tarda un poco más)'}
+          </p>
+        ) : (
+          <p className="nota">Haz una captura del mensaje y elígela aquí. La imagen se lee en tu móvil y no se envía.</p>
+        )}
+      </section>
+
+      <section className="bloque" aria-labelledby="titulo-ejemplos">
+        <h2 id="titulo-ejemplos" style={{ fontSize: '1.125rem' }}>¿Quieres ver cómo funciona? Prueba un ejemplo</h2>
+        <div className="lista-ejemplos">
+          {EJEMPLOS.map((ejemplo) => (
+            <button
+              key={ejemplo.etiqueta}
+              type="button"
+              className="enlace-guia"
+              onClick={() => {
+                setTexto(ejemplo.texto);
+                alComprobar(ejemplo.texto);
+              }}
+            >
+              {ejemplo.etiqueta}
+            </button>
+          ))}
+        </div>
+        <p className="nota">Son mensajes inventados para practicar.</p>
+      </section>
 
       <div className="aviso">
         <IconoCandado color="var(--verde)" />

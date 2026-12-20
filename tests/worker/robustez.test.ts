@@ -10,6 +10,8 @@ import { analizarMensaje } from '../../src/lib/mensajes/analizarMensaje';
 import { clasificarAviso } from '../../src/lib/avisos/guias';
 import { extraerDatosEstructurados, htmlATexto, pareceTienda, prepararHtml } from '../../worker/pagina';
 import { sanearRespuestaIA } from '../../worker/ia';
+import { extraerTelefonos, paisesIban } from '../../src/lib/mensajes/telefonosYCuentas';
+import { desactivarEnlaces } from '../../src/lib/enlaces/desactivar';
 
 const HOSTILES: Record<string, string> = {
   letras: 'a'.repeat(200_000),
@@ -25,6 +27,8 @@ const HOSTILES: Record<string, string> = {
   comentarioSinCerrar: '<!--' + 'x'.repeat(200_000),
   metaRaras: '<meta property="og:title" content="'.repeat(20_000),
   itemprop: '<span itemprop="price" '.repeat(20_000),
+  cifras: '1 2-3.'.repeat(40_000),
+  ibanes: 'ES12 3456 '.repeat(20_000),
 };
 
 function rapido(nombre: string, f: () => unknown, maxMs: number) {
@@ -41,6 +45,9 @@ describe('textos hostiles', () => {
       rapido('extraerEnlaces', () => extraerEnlaces(texto), 500);
       rapido('analizarEnlace', () => analizarEnlace(`https://${texto.slice(0, 3000)}`), 200);
       rapido('clasificarAviso', () => clasificarAviso(texto.slice(0, 500)), 100);
+      rapido('extraerTelefonos', () => extraerTelefonos(texto), 300);
+      rapido('paisesIban', () => paisesIban(texto), 300);
+      rapido('desactivarEnlaces', () => desactivarEnlaces(texto), 500);
       rapido('htmlATexto', () => htmlATexto(texto), 500);
       rapido('extraerDatosEstructurados', () => extraerDatosEstructurados(texto + ' '), 500);
       rapido('pareceTienda', () => pareceTienda(texto + '  ', {}), 500);
@@ -81,6 +88,9 @@ describe('entradas aleatorias', () => {
         extraerEnlaces(s);
         analizarMensaje(s);
         clasificarAviso(s);
+        extraerTelefonos(s);
+        paisesIban(s);
+        desactivarEnlaces(s);
         htmlATexto(s);
         extraerDatosEstructurados(s);
         sanearRespuestaIA({ precio: s, formas_pago: [s], vendedor: s, entrega_dias_min: s, nota_vendedor: s });

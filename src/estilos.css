@@ -249,3 +249,10 @@ html.letra-grande { font-size: 118.75%; }
   font-weight: 700; font-size: 1rem; cursor: pointer;
 }
 .consejo { font-size: 1rem; color: var(--texto-suave); }
+.lista-ejemplos { display: flex; flex-wrap: wrap; gap: 10px; }
+.bienvenida {
+  display: flex; flex-direction: column; gap: 10px;
+  background: var(--azul-claro); border: 2px solid #c7d7fe; border-radius: var(--radio); padding: 16px;
+}
+.bienvenida h2 { font-size: 1.25rem; }
+.bienvenida ol { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; font-size: 1.0625rem; }

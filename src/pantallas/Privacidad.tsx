@@ -15,6 +15,8 @@ export function Privacidad({ ir }: { ir: Navegar }) {
         <h2>Qué se queda en tu móvil</h2>
         <ul className="lista-datos">
           <li>El texto de los mensajes que pegas. Se revisa en tu propio móvil y no se envía a ningún sitio.</li>
+          <li>Las capturas de pantalla que eliges: se leen en tu propio móvil y no se envían.</li>
+          <li>Cuando pides ayuda a alguien de confianza, el mensaje lo envías tú, con tu WhatsApp o tu correo.</li>
           <li>Si eliges la letra grande, esa preferencia.</li>
         </ul>
       </section>

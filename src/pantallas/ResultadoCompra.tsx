@@ -15,9 +15,13 @@ import type { InformeProducto } from '../lib/compras/tipos';
 import type { AnalisisEnlace, Veredicto } from '../lib/enlaces/tipos';
 import type { Navegar } from '../navegacion';
 
+import { PreguntarConfianza } from '../componentes/PreguntarConfianza';
+
 interface Props {
   ir: Navegar;
   enlace: AnalisisEnlace;
+  /** Lo que pegó la persona (para enviarlo a alguien de confianza). */
+  textoOriginal: string;
   tienda: Tienda | undefined;
   informe: InformeProducto | null;
   cargando: boolean;
@@ -45,7 +49,7 @@ const CONSEJOS = [
 
 const MAX_MOTIVOS = 3;
 
-export function ResultadoCompra({ ir, enlace, tienda, informe, cargando }: Props) {
+export function ResultadoCompra({ ir, enlace, textoOriginal, tienda, informe, cargando }: Props) {
   if (cargando) {
     return (
       <main className="pantalla">
@@ -177,6 +181,8 @@ export function ResultadoCompra({ ir, enlace, tienda, informe, cargando }: Props
         </p>
         <p className="nota">Dirección analizada: {enlace.dominio || enlace.servidor}</p>
       </details>
+
+      <PreguntarConfianza veredicto={textos.titulo} mensaje={textoOriginal || enlace.enlace} />
 
       <button className="boton boton-principal" onClick={() => ir('inicio')}>
         Listo
