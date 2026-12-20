@@ -2,6 +2,9 @@ import type { AnalisisEnlace, Veredicto } from '../lib/enlaces/tipos';
 import type { AnalisisMensaje } from '../lib/mensajes/analizarMensaje';
 import { guiaParaSenales } from '../lib/avisos/guias';
 import { Denunciar } from '../componentes/Denunciar';
+import { PreguntaRemitente } from '../componentes/PreguntaRemitente';
+import { hablaDeEnvio, SeguimientoOficial } from '../componentes/SeguimientoOficial';
+import { entidadNombrada } from '../lib/mensajes/remitentes';
 import { PreguntarConfianza } from '../componentes/PreguntarConfianza';
 import { IconoAprender } from '../componentes/Iconos';
 import {
@@ -92,6 +95,8 @@ export function Resultado({ ir, analisis: analisisEnlace, mensaje, totalEnlaces,
 
   const v = analisis.veredicto;
   const textos = TEXTOS[v];
+  // Solo si se pegó un mensaje (no un enlace suelto) que nombra una empresa u organismo.
+  const entidad = textoOriginal.trim().split(/\s+/).length >= 4 ? entidadNombrada(textoOriginal) : null;
   const graves = analisis.senales.filter((s) => s.gravedad === 'alta').length || analisis.senales.length;
   const IconoVeredicto = v === 'rojo' ? IconoAviso : v === 'ambar' ? IconoCirculoAlerta : IconoEscudo;
 
@@ -142,6 +147,10 @@ export function Resultado({ ir, analisis: analisisEnlace, mensaje, totalEnlaces,
           </ol>
         </section>
       )}
+
+      {!consultando && v !== 'verde' && hablaDeEnvio(textoOriginal) && <SeguimientoOficial texto={textoOriginal} />}
+
+      {!consultando && entidad && !analisis.senales.some((s) => s.id === 'mensaje-remitente-movil') && <PreguntaRemitente entidad={entidad} />}
 
       <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <h2>{v === 'verde' ? 'Qué hemos comprobado' : 'Qué hemos visto'}</h2>
@@ -211,7 +220,7 @@ export function Resultado({ ir, analisis: analisisEnlace, mensaje, totalEnlaces,
 
       {v !== 'verde' && (
         <button className="boton boton-peligro" onClick={() => ir('estafado')}>
-          {soloTexto ? 'Ya respondí o pagué: ayúdame' : v === 'rojo' ? 'Ya pulsé o pagué: ayúdame' : 'Ya respondí: ayúdame'}
+          Ya he pulsado o he dado mis datos
         </button>
       )}
       {v !== 'rojo' && !consultando && !soloTexto && (

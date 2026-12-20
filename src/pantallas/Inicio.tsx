@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { IconoAprender, IconoCirculoAlerta, IconoEscudo, IconoLupa } from '../componentes/Iconos';
+import { IconoAprender, IconoCirculoAlerta, IconoEscudo, IconoLupa, IconoTelefono } from '../componentes/Iconos';
 import { InstalarApp } from '../componentes/InstalarApp';
 
 const CLAVE_BIENVENIDA = 'defensa:bienvenida-vista';
@@ -76,6 +76,14 @@ export function Inicio({ ir, letraGrande, cambiarLetra }: Props) {
       </button>
 
       {!verBienvenida && <InstalarApp />}
+
+      <button className="accion-secundaria" onClick={() => ir('llamada')}>
+        <IconoTelefono tamano={32} color="var(--azul)" />
+        <span>
+          <strong>Me han llamado</strong>
+          <span>Una llamada del banco, de un técnico o de alguien que te pide algo</span>
+        </span>
+      </button>
 
       <button className="accion-secundaria" onClick={() => ir('avisos')}>
         <IconoAprender tamano={32} color="var(--azul)" />

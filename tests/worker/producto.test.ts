@@ -8,6 +8,7 @@ import {
   htmlATexto,
   limpiarEnlace,
   numero,
+  opinionesSospechosas,
   pareceTienda,
 } from '../../worker/pagina';
 import { analizarProducto, olvidarMemoriaProductos } from '../../worker/producto';
@@ -126,6 +127,29 @@ describe('extraerDatosEstructurados', () => {
 
   it('no falla con JSON roto', () => {
     expect(extraerDatosEstructurados('<script type="application/ld+json">{roto</script>')).toEqual({});
+  });
+});
+
+describe('opinionesSospechosas', () => {
+  const pagina = (producto: object) => `<html><head><script type="application/ld+json">${JSON.stringify({ '@type': 'Product', name: 'Reloj', ...producto })}</script></head><body></body></html>`;
+  const opinion = (nota: number, fecha: string) => ({ '@type': 'Review', reviewRating: { ratingValue: nota, bestRating: 5 }, datePublished: fecha });
+
+  it('todas de 5 estrellas y del mismo día', () => {
+    const html = pagina({ review: [1, 2, 3, 4, 5, 6].map(() => opinion(5, '2026-11-03')) });
+    expect(opinionesSospechosas(html)).toEqual(['todas-cinco', 'mismo-dia']);
+  });
+
+  it('nota perfecta con muchas opiniones', () => {
+    expect(opinionesSospechosas(pagina({ aggregateRating: { ratingValue: '5.0', reviewCount: 1287 } }))).toEqual(['nota-perfecta']);
+  });
+
+  it('opiniones normales: nada', () => {
+    const review = [opinion(5, '2026-01-02'), opinion(4, '2026-02-10'), opinion(2, '2026-03-15'), opinion(5, '2026-05-01'), opinion(3, '2026-07-20')];
+    expect(opinionesSospechosas(pagina({ review, aggregateRating: { ratingValue: 4.3, reviewCount: 214 } }))).toEqual([]);
+  });
+
+  it('pocas opiniones perfectas: nada', () => {
+    expect(opinionesSospechosas(pagina({ review: [opinion(5, '2026-11-03'), opinion(5, '2026-11-03')], aggregateRating: { ratingValue: 5, reviewCount: 2 } }))).toEqual([]);
   });
 });
 

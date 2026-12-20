@@ -6,7 +6,7 @@
  * una a una, límites de tamaño y tiempo, y nada de cookies ni credenciales.
  */
 import { parse } from 'tldts';
-import type { DatosCompra } from '../src/lib/compras/tipos';
+import type { DatosCompra, IndicioOpiniones } from '../src/lib/compras/tipos';
 
 /** Parámetros de seguimiento que se quitan antes de visitar o guardar un enlace. */
 const SEGUIMIENTO = /^(utm_|gad_|gclid$|gclsrc$|gbraid$|wbraid$|dclid$|fbclid$|msclkid$|ttclid$|twclid$|igshid$|yclid$|mc_|_hs|_ga$|_gl$|spm$|scm$|gsattrs$|ref_?$|aff|clickid$|irclickid$)/i;
@@ -309,6 +309,45 @@ export function extraerDatosEstructurados(html: string): Partial<DatosCompra> {
     if (cuantas !== null) resultado.opinionesProducto = cuantas;
   }
   return resultado;
+}
+
+/**
+ * Opiniones con aspecto de inventadas, en los datos que la página publica para los
+ * buscadores. Las opiniones reales siempre tienen alguna nota baja y fechas variadas.
+ */
+export function opinionesSospechosas(html: string): IndicioOpiniones[] {
+  const producto = buscarProducto(prepararHtml(html).jsonLd);
+  if (!producto) return [];
+  const indicios: IndicioOpiniones[] = [];
+
+  const opiniones = lista(producto.review).slice(0, 100);
+  const notas: number[] = [];
+  const fechas: string[] = [];
+  for (const o of opiniones) {
+    const nota = esObj(o.reviewRating) ? o.reviewRating : null;
+    if (nota) {
+      const valor = numero(nota.ratingValue);
+      const mejor = numero(nota.bestRating) ?? 5;
+      if (valor !== null && mejor > 0) notas.push((valor / mejor) * 5);
+    }
+    const fecha = texto(o.datePublished);
+    if (fecha && /^\d{4}-\d{2}-\d{2}/.test(fecha)) fechas.push(fecha.slice(0, 10));
+  }
+  if (notas.length >= 5 && notas.every((n) => n >= 4.95)) indicios.push('todas-cinco');
+  if (fechas.length >= 5) {
+    const veces = new Map<string, number>();
+    for (const f of fechas) veces.set(f, (veces.get(f) ?? 0) + 1);
+    if (Math.max(...veces.values()) / fechas.length >= 0.8) indicios.push('mismo-dia');
+  }
+
+  const resumen = esObj(producto.aggregateRating) ? producto.aggregateRating : null;
+  if (resumen) {
+    const valor = numero(resumen.ratingValue);
+    const mejor = numero(resumen.bestRating) ?? 5;
+    const cuantas = numero(resumen.reviewCount) ?? numero(resumen.ratingCount);
+    if (valor !== null && mejor > 0 && valor / mejor >= 0.999 && cuantas !== null && cuantas >= 50) indicios.push('nota-perfecta');
+  }
+  return indicios;
 }
 
 /** Valor de un microdato: su atributo content o, si no tiene, el texto que contiene. */

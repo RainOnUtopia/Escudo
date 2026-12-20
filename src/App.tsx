@@ -16,6 +16,7 @@ import { Inicio } from './pantallas/Inicio';
 import { Privacidad } from './pantallas/Privacidad';
 import { Avisos } from './pantallas/Avisos';
 import { Resultado } from './pantallas/Resultado';
+import { Llamada } from './pantallas/Llamada';
 import { ResultadoCompra } from './pantallas/ResultadoCompra';
 
 const CLAVE_LETRA = 'defensa:letra-grande';
@@ -249,6 +250,8 @@ export default function App() {
       ) : (
         <Inicio ir={ir} letraGrande={letraGrande} cambiarLetra={() => setLetraGrande((g) => !g)} />
       );
+    case 'llamada':
+      return <Llamada ir={ir} />;
     case 'estafado':
       return <Estafado ir={ir} />;
     case 'privacidad':

@@ -30,7 +30,12 @@ Kit de ciberseguridad **gratuito** para que cualquier persona, sin conocimientos
 - **Pregunta a alguien de confianza:** envía el resultado a un familiar por WhatsApp o el menú de compartir, con los enlaces desactivados para que nadie los pulse por error.
 - **Primeros pasos:** tarjeta de bienvenida la primera vez y dos ejemplos inventados para practicar.
 - **Accesible:** botón «Escuchar el resultado» (voz del propio móvil) y botón «Aa» para agrandar la letra.
-- **Me han estafado:** pasos ordenados según lo ocurrido y contacto con el 017 de INCIBE.
+- **Me han llamado:** el número (si se sabe) y seis preguntas de sí o no (¿te pidió un código?, ¿instalar algo?, ¿mover dinero?…). Avisa de números de pago, de ofertas comerciales que no llaman desde un 400 (obligatorio desde el 17 de octubre de 2026) y de que el número que se ve se puede falsificar. Todo se revisa en el móvil.
+- **Paquetería:** si un mensaje habla de un envío, botones a las webs oficiales de seguimiento (Correos, SEUR, GLS, MRW, DHL y «Mis pedidos» de Amazon) para comprobarlo sin usar el enlace del mensaje.
+- **SMS desde un móvil:** si un mensaje dice ser de un banco, una empresa de paquetería u otra marca y llega desde un número de móvil (o pide llamar a uno), avisa: las empresas envían sus SMS con su nombre. Si se pegó solo el texto, pregunta «¿Quién te lo envió?».
+- **Wallapop y Vinted:** avisa de «ya te he pagado, pulsa para cobrar», de enlaces o formularios aparte para el envío y de quien quiere seguir la conversación por WhatsApp.
+- **Opiniones sospechosas:** en las tiendas, avisa si todas las opiniones tienen 5 estrellas, si casi todas son del mismo día o si la nota es perfecta con muchísimas opiniones.
+- **Me han estafado:** pasos concretos según lo ocurrido (solo pulsé el enlace, di la tarjeta, di claves o un código, hice un pago o Bizum, instalé algo, di otra contraseña) y contacto con el 017 de INCIBE.
 - Se instala en el móvil como una app (PWA) y funciona sin conexión con las reglas locales.
 
 El comprobador combina dos capas:

@@ -7,6 +7,7 @@ import type {
   DatosCompra,
   FormaPago,
   HallazgoCondiciones,
+  IndicioOpiniones,
   IndicioPublicidad,
   IndicioTecnico,
   InformeCondiciones,
@@ -44,6 +45,7 @@ export interface ContextoPagina {
   estadoPagina?: InformeProducto['estadoPagina'];
   publicidad?: IndicioPublicidad[];
   tecnicas?: IndicioTecnico[];
+  opiniones?: IndicioOpiniones[];
   plataforma?: InformeProducto['plataforma'];
   paginasCondiciones?: string[];
   nombresSitio?: string[];
@@ -57,6 +59,7 @@ export function contextoDe(informe: InformeProducto | null, condiciones: Informe
     estadoPagina: informe?.estadoPagina,
     publicidad: informe?.publicidad,
     tecnicas: informe?.tecnicas,
+    opiniones: informe?.opiniones,
     plataforma: informe?.plataforma,
     paginasCondiciones: informe?.paginasCondiciones,
     nombresSitio: informe?.nombresSitio,
@@ -373,6 +376,22 @@ export function evaluarCompra(
   for (const indicio of contexto.tecnicas ?? []) {
     const senal = SENALES_TECNICAS[indicio];
     if (senal) senales.push({ id: `tecnica-${indicio}`, ...senal });
+  }
+
+  // Opiniones con aspecto de inventadas: se da una sola señal, con el motivo más claro.
+  const opiniones = contexto.opiniones ?? [];
+  if (opiniones.length > 0) {
+    const motivo = opiniones.includes('mismo-dia')
+      ? 'Casi todas las opiniones son del mismo día.'
+      : opiniones.includes('todas-cinco')
+        ? 'Todas las opiniones tienen 5 estrellas, sin ninguna queja.'
+        : 'Tiene la nota perfecta con muchísimas opiniones.';
+    senales.push({
+      id: 'opiniones-sospechosas',
+      gravedad: opiniones.length >= 2 ? 'media' : 'baja',
+      titulo: 'Las opiniones parecen inventadas',
+      detalle: `${motivo} Las opiniones reales siempre tienen alguna nota baja y fechas variadas. Busca opiniones de esta tienda en otras webs.`,
+    });
   }
 
   // Condiciones de envío, devolución y quién vende.

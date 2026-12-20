@@ -1,4 +1,4 @@
-import { INDICIOS_PUBLICIDAD, type InformeProducto } from './tipos';
+import { INDICIOS_OPINIONES, INDICIOS_PUBLICIDAD, type InformeProducto } from './tipos';
 
 /** Pide al servidor que lea la página de un producto. Devuelve null si no hay conexión. */
 export async function consultarProducto(enlace: string, tiempoMaximoMs = 25000): Promise<InformeProducto | null> {
@@ -24,7 +24,8 @@ async function pedir(ruta: string, cuerpo: unknown, tiempoMaximoMs: number): Pro
     const nombresSitio = Array.isArray(datos.nombresSitio)
       ? datos.nombresSitio.filter((n): n is string => typeof n === 'string').map((n) => n.slice(0, 80)).slice(0, 4)
       : [];
-    return { ...(datos as InformeProducto), publicidad, nombresSitio };
+    const opiniones = Array.isArray(datos.opiniones) ? datos.opiniones.filter((o) => INDICIOS_OPINIONES.includes(o)) : undefined;
+    return { ...(datos as InformeProducto), publicidad, nombresSitio, opiniones };
   } catch {
     return null;
   }

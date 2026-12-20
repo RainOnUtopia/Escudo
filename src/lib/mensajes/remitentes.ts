@@ -53,3 +53,63 @@ export function senalesRemitente(texto: string): Senal[] {
   }
   return [];
 }
+
+/* ---------- SMS «de una empresa» que llega desde un número de móvil ---------- */
+
+const MOVIL = /(?:\+34|0034)?[\s.-]?([67]\d{2})[\s.-]?(\d{2,3})[\s.-]?(\d{2,3})[\s.-]?(\d{0,3})/g;
+// Entre particulares es normal darse el móvil: eso lo cubre la regla de «fuera de la app».
+const PARTICULARES = new Set(['Wallapop', 'Vinted']);
+const AMBIGUAS = new Set(['orange', 'ing', 'hacienda', 'gls', 'mrw', 'seur', 'temu', 'zara', 'nike']);
+
+/** Marca o entidad que nombra el mensaje (bancos, paquetería, organismos…), o null. */
+export function entidadNombrada(texto: string): string | null {
+  const palabras = sinTildes(texto.slice(0, 5000)).split(/[^a-z0-9]+/).filter(Boolean);
+  const junto = palabras.join('');
+  const marca = MARCAS.find(
+    (m) =>
+      !PARTICULARES.has(m.nombre) &&
+      m.claves.some((c) => (c.length >= 8 ? junto.includes(c) : !AMBIGUAS.has(c) && palabras.includes(c))),
+  );
+  return marca?.nombre ?? null;
+}
+
+/** Posiciones de los números de móvil españoles (9 cifras que empiezan por 6 o 7). */
+function moviles(texto: string): number[] {
+  const posiciones: number[] = [];
+  for (const m of texto.slice(0, 5000).matchAll(MOVIL)) {
+    if (`${m[1]}${m[2]}${m[3]}${m[4]}`.length === 9) posiciones.push(m.index);
+    if (posiciones.length >= 5) break;
+  }
+  return posiciones;
+}
+
+/**
+ * Las empresas y los organismos envían sus SMS con su nombre como remitente («BBVA»,
+ * «Correos»), no desde un móvil. En una captura, el remitente sale arriba del todo.
+ */
+export function senalesRemitenteMovil(texto: string): Senal[] {
+  const entidad = entidadNombrada(texto);
+  if (!entidad) return [];
+  const posiciones = moviles(texto);
+  if (posiciones.length === 0) return [];
+  // En una captura, el remitente es la primera línea y casi no tiene letras («+34 612 34 56 78»).
+  const inicio = texto.length - texto.trimStart().length;
+  const primeraLinea = texto.slice(inicio).split('\n')[0] ?? '';
+  const arriba =
+    posiciones.some((p) => p >= inicio && p < inicio + primeraLinea.length) && (primeraLinea.match(/[a-záéíóúñ]/gi)?.length ?? 0) <= 15;
+  return [
+    arriba
+      ? {
+          id: 'mensaje-remitente-movil',
+          gravedad: 'alta',
+          titulo: `Dice ser de ${entidad}, pero llega desde un número de móvil`,
+          detalle: 'Las empresas y los organismos envían sus SMS con su nombre como remitente, no desde un móvil normal.',
+        }
+      : {
+          id: 'mensaje-remitente-movil',
+          gravedad: 'media',
+          titulo: `Dice ser de ${entidad}, pero te da un número de móvil`,
+          detalle: 'Una empresa o un organismo no te pediría llamar o escribir a un móvil normal. Usa el teléfono de su web oficial.',
+        },
+  ];
+}

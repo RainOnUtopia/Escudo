@@ -19,7 +19,7 @@ import {
   nombresDelSitio,
 } from './condiciones';
 import { detectarPublicidad, textoParaPublicidad } from './publicidad';
-import { descargarPagina, esDireccionPublica, extraerDatosEstructurados, htmlATexto, limpiarEnlace, pareceTienda } from './pagina';
+import { descargarPagina, esDireccionPublica, extraerDatosEstructurados, htmlATexto, limpiarEnlace, opinionesSospechosas, pareceTienda } from './pagina';
 
 export interface EnvProducto {
   AI?: ServicioIA;
@@ -84,6 +84,7 @@ export async function analizarProducto(
     paginasCondiciones: buscarPaginasCondiciones(recorte, pagina.url, plataforma, bajo),
     selloConfianzaOnline: buscarSelloConfianza(recorte, bajo),
     nombresSitio: nombresDelSitio(pagina.html),
+    opiniones: opinionesSospechosas(pagina.html),
   };
 
   // Si no es una tienda (una noticia, un banco, una web pública…), no se gasta la IA.

@@ -100,3 +100,44 @@ describe('códigos QR de pago con criptomonedas', () => {
     expect(r.senales[0]!.titulo).toBe('Te piden pagar con criptomonedas');
   });
 });
+
+describe('SMS de una empresa desde un número de móvil', () => {
+  it('rojo si la captura muestra un móvil arriba y dice ser del banco', () => {
+    const r = analizarMensaje('+34 612 34 56 78\nHoy 10:32\nBBVA: hemos detectado un acceso no autorizado. Verifique su cuenta en el enlace.');
+    expect(r.senales.find((s) => s.id === 'mensaje-remitente-movil')?.gravedad).toBe('alta');
+    expect(r.veredicto).toBe('rojo');
+  });
+
+  it('avisa si pide llamar a un móvil', () => {
+    const r = analizarMensaje('Correos: su envío no se ha podido entregar. Para concertar la entrega llame al 612 345 678 antes de mañana.');
+    expect(r.senales.find((s) => s.id === 'mensaje-remitente-movil')?.gravedad).toBe('media');
+  });
+
+  it('no avisa en un mensaje personal con un móvil', () => {
+    expect(ids('Hola, soy Luis, mi número nuevo es 612 345 678, guárdalo')).not.toContain('remitente-movil');
+  });
+});
+
+describe('Compraventa entre particulares (Wallapop, Vinted)', () => {
+  it('«ya te he pagado, pulsa para cobrar»', () => {
+    const r = analizarMensaje('Hola! Ya te he pagado el bolso. Para recibir el dinero entra en wallapop-cobros.top y confirma tu tarjeta');
+    expect(r.senales.map((s) => s.id)).toContain('mensaje-segunda-mano-cobrar');
+    expect(r.veredicto).toBe('rojo');
+  });
+
+  it('un enlace aparte para el envío', () => {
+    expect(ids('Te lo compro. Lo envío con envíos de Vinted, rellena este formulario: vinted-envio.site/form')).toContain('segunda-mano-envio');
+  });
+
+  it('sacar la conversación a WhatsApp', () => {
+    expect(ids('Me interesa el patinete de Wallapop, pásame tu WhatsApp y lo hablamos')).toContain('segunda-mano-fuera');
+  });
+
+  it('no avisa de un aviso normal de la app sin enlaces raros', () => {
+    expect(ids('Wallapop: tu venta se ha completado. Puedes ver el estado en la app.')).toEqual([]);
+  });
+
+  it('no avisa con la web oficial', () => {
+    expect(ids('Mira el anuncio en wallapop.com/item/sofa-123, te gusta?')).not.toContain('segunda-mano-envio');
+  });
+});
