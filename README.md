@@ -57,6 +57,7 @@ Todo el proyecto cabe en el plan gratuito de Cloudflare, sin tarjeta. La configu
 Cloudflare vuelve a publicar la app sola cada vez que cambia `main`. La IA no necesita ninguna clave: se activa con la línea `"ai"` de `wrangler.jsonc`.
 
 Para comprobar que todo funciona:
+- Abre `/api/estado` en tu dirección (por ejemplo, `https://escudo.<tu-subdominio>.workers.dev/api/estado`): debe decir `true` en `safeBrowsing`, `urlhaus` e `ia`. Si alguna dice `false`, falta esa clave o esa configuración.
 - Comprueba `www.renfe.com`: deberían aparecer «No aparece en las listas de webs peligrosas consultadas» y la antigüedad de la web.
 - Comprueba el enlace de un producto de una tienda online: debería aparecer «Lo que dice la página» con el precio, el envío y las formas de pago.
 
