@@ -75,6 +75,16 @@ export function combinarInforme(
     );
   }
 
+  if (remoto.inversion === 'advertida' && !esOficial) {
+    senales.unshift({
+      id: 'inversion-advertida',
+      gravedad: 'alta',
+      titulo: 'Un supervisor financiero advierte sobre esta web',
+      detalle:
+        'Figura en la lista de alertas a inversores de ASIC (el supervisor financiero de Australia): ofrece inversiones sin autorización o se hace pasar por una empresa real. No le des dinero ni datos.',
+    });
+  }
+
   if (remoto.virustotal === 'peligroso' || remoto.virustotal === 'sospechoso') {
     const n = remoto.virustotalMotores ?? 0;
     senales.unshift(
@@ -101,7 +111,7 @@ export function combinarInforme(
     remoto.listas === 'limpio' && 'Phishing.Database',
     remoto.virustotal === 'limpio' && 'VirusTotal',
   ].filter((f): f is string => Boolean(f));
-  const algunaMarca = algunaPeligrosa || remoto.listas === 'listada' || remoto.virustotal === 'peligroso';
+  const algunaMarca = algunaPeligrosa || remoto.listas === 'listada' || remoto.virustotal === 'peligroso' || remoto.inversion === 'advertida';
   if (fuentesLimpias.length > 0 && !algunaMarca) {
     comprobaciones.push({ id: 'listas', texto: `No aparece en las listas de webs peligrosas: ${unirFuentes(fuentesLimpias)}.` });
   }

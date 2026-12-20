@@ -1,7 +1,8 @@
 import { calcularVeredicto } from '../enlaces/analizarEnlace';
 import { sinTildes } from '../enlaces/punycode';
 import type { Senal, Veredicto } from '../enlaces/tipos';
-import { senalesIban, senalesTelefono } from './telefonosYCuentas';
+import { senalesRemitente } from './remitentes';
+import { senalesIban, senalesPagoCripto, senalesTelefono } from './telefonosYCuentas';
 
 /**
  * Analiza el texto de un SMS, WhatsApp o correo buscando los trucos típicos de
@@ -177,7 +178,7 @@ export function analizarMensaje(texto: string): AnalisisMensaje {
   // (sin expresiones que retrocedan, que se volverían lentísimas con textos raros).
   const palabras = normalizado.split(' ').filter((p) => p && !/\.[a-z]{2,}/.test(p.slice(0, 300)));
   // Teléfonos y cuentas se miran siempre: alguien puede pegar solo un número.
-  const extra = [...senalesTelefono(texto, normalizado), ...senalesIban(texto)];
+  const extra = [...senalesTelefono(texto, normalizado), ...senalesIban(texto), ...senalesRemitente(texto), ...senalesPagoCripto(texto)];
   if (palabras.length < 3) return { veredicto: calcularVeredicto(extra, false), senales: extra };
 
   const senales: Senal[] = REGLAS.filter((regla) => regla.condiciones.every((c) => c.test(normalizado)) && !regla.excepto?.test(normalizado)).map(

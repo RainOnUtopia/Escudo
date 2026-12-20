@@ -15,6 +15,7 @@ import type { InformeCondiciones, InformeProducto } from '../lib/compras/tipos';
 import type { AnalisisEnlace, Veredicto } from '../lib/enlaces/tipos';
 import type { Navegar } from '../navegacion';
 
+import { Denunciar } from '../componentes/Denunciar';
 import { PreguntarConfianza } from '../componentes/PreguntarConfianza';
 
 interface Props {
@@ -218,6 +219,8 @@ export function ResultadoCompra({ ir, enlace, textoOriginal, tienda, informe, co
       </details>
 
       <PreguntarConfianza veredicto={textos.titulo} mensaje={textoOriginal || enlace.enlace} />
+
+      {v === 'rojo' && <Denunciar enlace={enlace.destino ?? enlace.enlace} texto={textoOriginal} />}
 
       <button className="boton boton-principal" onClick={() => ir('inicio')}>
         Listo

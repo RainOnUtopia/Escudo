@@ -1,6 +1,7 @@
 import type { AnalisisEnlace, Veredicto } from '../lib/enlaces/tipos';
 import type { AnalisisMensaje } from '../lib/mensajes/analizarMensaje';
 import { guiaParaSenales } from '../lib/avisos/guias';
+import { Denunciar } from '../componentes/Denunciar';
 import { PreguntarConfianza } from '../componentes/PreguntarConfianza';
 import { IconoAprender } from '../componentes/Iconos';
 import {
@@ -174,6 +175,8 @@ export function Resultado({ ir, analisis: analisisEnlace, mensaje, totalEnlaces,
       </section>
 
       {!consultando && <PreguntarConfianza veredicto={textos.titulo} mensaje={textoOriginal} />}
+
+      {!consultando && v === 'rojo' && <Denunciar enlace={analisis.destino ?? analisis.enlace} texto={textoOriginal} />}
 
       {guia && (
         <button className="boton boton-secundario" onClick={() => verGuia(guia.id)}>

@@ -72,7 +72,11 @@ async function atender(request: Request, env: Env, ctx: ExecutionContext): Promi
 
   // Diagnóstico: dice si las claves y la IA están configuradas, sin mostrar ninguna clave.
   if (pathname === '/api/estado' && request.method === 'GET') {
-    const [listas, popularidad] = await Promise.all([infoListas(env.ASSETS), infoPopularidad(env.ASSETS)]);
+    const [listas, popularidad, inversion] = await Promise.all([
+      infoListas(env.ASSETS),
+      infoPopularidad(env.ASSETS),
+      infoPopularidad(env.ASSETS, 'inversion'),
+    ]);
     return json({
       safeBrowsing: Boolean(env.SAFE_BROWSING_API_KEY),
       urlhaus: Boolean(env.URLHAUS_AUTH_KEY),
@@ -80,6 +84,7 @@ async function atender(request: Request, env: Env, ctx: ExecutionContext): Promi
       ia: Boolean(env.AI),
       listas: listas ? { fecha: listas.fecha, entradas: listas.entradas, fuentes: listas.fuentes } : null,
       popularidad,
+      inversion,
       actualizacionListas: Boolean(env.DEPLOY_HOOK_URL?.startsWith(PREFIJO_HOOK)),
     });
   }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { analizarMensaje } from '../src/lib/mensajes/analizarMensaje';
+import { extraerEnlaces } from '../src/lib/enlaces/extraerEnlaces';
 
 const ids = (texto: string) => analizarMensaje(texto).senales.map((s) => s.id.replace('mensaje-', ''));
 
@@ -62,5 +63,40 @@ describe('analizarMensaje', () => {
     ]) {
       expect(analizarMensaje(texto).senales, texto).toEqual([]);
     }
+  });
+});
+
+describe('remitentes de correo', () => {
+  it.each([
+    'De: Correos <correos.atencion@gmail.com>\nSu paquete está retenido, pague las tasas.',
+    'Escríbanos a soporte.correos.es@gmail.com para recuperar su envío',
+    'Banco Santander - Departamento de Seguridad <santander.alertas@outlook.es>',
+  ])('avisa si una marca escribe desde un correo gratuito: %s', (texto) => {
+    const r = analizarMensaje(texto);
+    expect(r.senales.map((s) => s.id)).toContain('mensaje-remitente-gratuito');
+    expect(r.veredicto).toBe('rojo');
+  });
+
+  it('avisa más suave si solo dice ser un servicio oficial', () => {
+    const r = analizarMensaje('De: Departamento de Facturación <facturacion.cliente2026@hotmail.com>\nRevise su factura pendiente.');
+    expect(r.senales.find((s) => s.id === 'mensaje-remitente-gratuito')?.gravedad).toBe('media');
+  });
+
+  it('no avisa de correos personales', () => {
+    expect(analizarMensaje('Hola, soy Marta, mi correo nuevo es marta.lopez1980@gmail.com, guárdalo').senales.map((s) => s.id)).not.toContain(
+      'mensaje-remitente-gratuito',
+    );
+  });
+
+  it('no toma el nombre de usuario de un correo como si fuera una web', () => {
+    expect(extraerEnlaces('Escríbanos a soporte.correos.es@gmail.com')).toEqual(['gmail.com']);
+  });
+});
+
+describe('códigos QR de pago con criptomonedas', () => {
+  it('avisa de un QR que pide pagar con bitcoin', () => {
+    const r = analizarMensaje('bitcoin:bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh?amount=0.002');
+    expect(r.veredicto).toBe('rojo');
+    expect(r.senales[0]!.titulo).toBe('Te piden pagar con criptomonedas');
   });
 });

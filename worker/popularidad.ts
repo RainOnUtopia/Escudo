@@ -59,9 +59,18 @@ export async function esPopular(almacen: Almacen | undefined, servidor: string):
 }
 
 /** Fecha y tamaño de la lista publicada, para /api/estado. */
-export async function infoPopularidad(almacen: Almacen | undefined): Promise<{ fecha: string; entradas: number } | null> {
+export async function infoPopularidad(
+  almacen: Almacen | undefined,
+  carpeta = 'popularidad',
+): Promise<{ fecha: string; entradas: number } | null> {
   if (!almacen) return null;
-  const r = await leer(almacen, 'info.json');
+  let r: Response | null = null;
+  try {
+    const respuesta = await almacen.fetch(new Request(`https://listas.defensa.invalid/${carpeta}/info.json`));
+    r = respuesta.ok && !(respuesta.headers.get('Content-Type') ?? '').includes('text/html') ? respuesta : null;
+  } catch {
+    r = null;
+  }
   try {
     const info = r ? ((await r.json()) as { fecha?: string; entradas?: number }) : null;
     return info && typeof info.entradas === 'number' ? { fecha: String(info.fecha), entradas: info.entradas } : null;
