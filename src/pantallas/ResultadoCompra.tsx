@@ -1,3 +1,4 @@
+import { useRef, useState, type ChangeEvent } from 'react';
 import { Escuchar } from '../componentes/Escuchar';
 import {
   IconoAviso,
@@ -6,10 +7,13 @@ import {
   IconoCruz,
   IconoEscudo,
   IconoExclamacion,
+  IconoImagen,
   IconoLupa,
   IconoVolver,
 } from '../componentes/Iconos';
+import { consultarTextoProducto } from '../lib/compras/consultarProducto';
 import { evaluarCompra } from '../lib/compras/evaluarCompra';
+import { leerTextoDeImagen } from '../lib/ocr/leerImagen';
 import { enlaceOpiniones, type Tienda } from '../lib/compras/tiendas';
 import type { InformeProducto } from '../lib/compras/tipos';
 import type { AnalisisEnlace, Veredicto } from '../lib/enlaces/tipos';
@@ -25,6 +29,8 @@ interface Props {
   tienda: Tienda | undefined;
   informe: InformeProducto | null;
   cargando: boolean;
+  /** Sustituye el informe por el obtenido de una captura de la página. */
+  alNuevoInforme?: (informe: InformeProducto) => void;
 }
 
 const TEXTOS: Record<Veredicto, { etiqueta: string; titulo: string; resumen: string }> = {
@@ -49,7 +55,34 @@ const CONSEJOS = [
 
 const MAX_MOTIVOS = 3;
 
-export function ResultadoCompra({ ir, enlace, textoOriginal, tienda, informe, cargando }: Props) {
+export function ResultadoCompra({ ir, enlace, textoOriginal, tienda, informe, cargando, alNuevoInforme }: Props) {
+  const [leyendo, setLeyendo] = useState<number | null>(null);
+  const [errorCaptura, setErrorCaptura] = useState('');
+  const selectorImagen = useRef<HTMLInputElement>(null);
+
+  async function leerCaptura(evento: ChangeEvent<HTMLInputElement>) {
+    const imagen = evento.target.files?.[0];
+    evento.target.value = '';
+    if (!imagen || !alNuevoInforme) return;
+    setErrorCaptura('');
+    setLeyendo(0);
+    try {
+      const leido = await leerTextoDeImagen(imagen, (f) => setLeyendo(f));
+      if (leido.replace(/\s/g, '').length < 20) {
+        setErrorCaptura('No hemos podido leer texto en la imagen. Prueba con una captura más nítida.');
+        return;
+      }
+      const nuevo = await consultarTextoProducto(leido);
+      if (!nuevo) setErrorCaptura('No hemos podido conectar. Inténtalo de nuevo en un momento.');
+      else if (!nuevo.datos && (nuevo.publicidad?.length ?? 0) === 0) setErrorCaptura('No hemos encontrado los datos del producto en la captura. Prueba con otra parte de la página (precio, opiniones o envío).');
+      else alNuevoInforme(nuevo);
+    } catch {
+      setErrorCaptura('No hemos podido leer la imagen. Prueba con una captura de pantalla (no una foto).');
+    } finally {
+      setLeyendo(null);
+    }
+  }
+
   if (cargando) {
     return (
       <main className="pantalla">
@@ -67,7 +100,11 @@ export function ResultadoCompra({ ir, enlace, textoOriginal, tienda, informe, ca
     );
   }
 
-  const evaluacion = evaluarCompra(enlace, informe?.datos ?? null, tienda);
+  const esAnuncio = (informe?.publicidad?.length ?? 0) > 0;
+  const evaluacion = evaluarCompra(enlace, informe?.datos ?? null, tienda, {
+    estadoPagina: informe?.estadoPagina,
+    publicidad: informe?.publicidad,
+  });
   const v = evaluacion.veredicto;
   const textos = TEXTOS[v];
   const IconoVeredicto = v === 'rojo' ? IconoAviso : v === 'ambar' ? IconoCirculoAlerta : IconoEscudo;
@@ -103,7 +140,30 @@ export function ResultadoCompra({ ir, enlace, textoOriginal, tienda, informe, ca
       <section className="bloque">
         <h2>Lo que dice la página</h2>
         {sinDatos ? (
-          <p className="aviso">{mensajeSinDatos(informe)}</p>
+          <>
+            <p className="aviso">{mensajeSinDatos(informe)}</p>
+            {alNuevoInforme && !esAnuncio && (
+              <>
+                <p>Si quieres, haz una captura de la página del producto (con el precio, las opiniones y el envío) y la revisamos.</p>
+                <input ref={selectorImagen} type="file" accept="image/*" hidden onChange={(e) => void leerCaptura(e)} />
+                <button
+                  type="button"
+                  className="boton boton-secundario"
+                  onClick={() => selectorImagen.current?.click()}
+                  disabled={leyendo !== null}
+                >
+                  <IconoImagen color="var(--azul)" /> Revisar una captura del producto
+                </button>
+                {leyendo !== null && (
+                  <p className="cargando" role="status">
+                    Leyendo la captura… {leyendo > 0 ? `${Math.round(leyendo * 100)} %` : '(la primera vez tarda un poco más)'}
+                  </p>
+                )}
+                {errorCaptura && <p className="error" role="alert">{errorCaptura}</p>}
+                <p className="nota">La imagen se lee en tu móvil; solo enviamos el texto para revisarlo y no lo guardamos.</p>
+              </>
+            )}
+          </>
         ) : (
           <>
             <ul className="lista-motivos lista-datos">
@@ -211,6 +271,9 @@ export function ResultadoCompra({ ir, enlace, textoOriginal, tienda, informe, ca
 function mensajeSinDatos(informe: InformeProducto | null): string {
   const mira = 'Mira tú en la página el precio, cuánto tarda el envío y cómo se paga.';
   if (!informe) return `No hemos podido conectar para leer la página. ${mira}`;
+  if ((informe.publicidad?.length ?? 0) > 0 && !informe.datos) {
+    return 'Esta página es un anuncio: no vende directamente, sino que te lleva a otra web para comprar. Antes de pagar, revisa también esa otra web con Defens@.';
+  }
   if (informe.estadoPagina === 'bloqueada') return `Esta tienda no deja que leamos su página. ${mira}`;
   if (informe.estadoPagina === 'no_es_tienda') return `Esta página no parece la de un producto. Abre el producto concreto y vuelve a comprobar su enlace, o ${mira.charAt(0).toLowerCase()}${mira.slice(1)}`;
   if (informe.estadoIA === 'no_disponible') return `Hoy no podemos leer más páginas: se ha agotado el límite diario gratuito. ${mira}`;

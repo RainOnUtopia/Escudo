@@ -53,4 +53,23 @@ export interface InformeProducto {
   estadoPagina: 'leida' | 'no_es_tienda' | 'bloqueada' | 'no_valida' | 'error';
   estadoIA: 'ok' | 'no_disponible' | 'no_configurada' | 'no_usada';
   datos: DatosCompra | null;
+  /** Pistas de publicidad engañosa encontradas en el texto de la página. */
+  publicidad?: IndicioPublicidad[];
 }
+
+/** Pistas de publicidad engañosa (las reconoce el servidor con reglas fijas, sin IA). */
+export type IndicioPublicidad =
+  | 'publirreportaje'
+  | 'personas-modelo'
+  | 'descuento-exagerado'
+  | 'urgencia'
+  | 'testimonios-repetidos'
+  | 'promesa-milagro'
+  | 'suscripcion'
+  | 'fuera-ue'
+  | 'redirige-a-tienda';
+
+export const INDICIOS_PUBLICIDAD: IndicioPublicidad[] = [
+  'publirreportaje', 'personas-modelo', 'descuento-exagerado', 'urgencia', 'testimonios-repetidos',
+  'promesa-milagro', 'suscripcion', 'fuera-ue', 'redirige-a-tienda',
+];

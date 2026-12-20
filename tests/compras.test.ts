@@ -52,11 +52,51 @@ describe('el caso de Joom', () => {
     ]);
   });
 
-  it('sin datos de la página sigue dando un resultado útil', () => {
-    const r = evaluarCompra(enlace, null, tienda);
-    expect(r.veredicto).toBe('verde');
+  it('si no se puede leer la página, nunca da el visto bueno', () => {
+    const r = evaluarCompra(enlace, null, tienda, { estadoPagina: 'bloqueada' });
+    expect(r.veredicto).toBe('ambar');
     expect(r.datosLeidos).toEqual([]);
-    expect(r.senales.map((s) => s.id)).toEqual(['varios-vendedores']);
+    expect(r.senales.map((s) => s.id)).toEqual(['sin-datos', 'varios-vendedores', 'envio-lejano']);
+  });
+
+  it('rojo con una sola opinión en un mercado con envío desde lejos', () => {
+    const r = evaluarCompra(
+      enlace,
+      datos({ precio: 20, entregaDiasMax: 20, formasPago: ['tarjeta'], opinionesProducto: 1, notaProducto: 5 }),
+      tienda,
+    );
+    expect(r.veredicto).toBe('rojo');
+    expect(r.senales[0]).toMatchObject({ id: 'pocas-opiniones', gravedad: 'media', titulo: 'Solo tiene 1 opinión' });
+  });
+});
+
+describe('anuncios engañosos', () => {
+  it('rojo si la página reconoce que es un publirreportaje', () => {
+    const enlace = analizarEnlace('https://lp.ratgeber-gadgets.com/fgu-adv-es-v9?rtkcid=6aee&rtkcmpid=6ae8')!;
+    const r = evaluarCompra(enlace, null, undefined, { estadoPagina: 'no_es_tienda', publicidad: ['publirreportaje', 'urgencia'] });
+    expect(r.veredicto).toBe('rojo');
+    expect(r.senales[0]!.titulo).toBe('Es un anuncio disfrazado');
+    expect(r.senales.map((s) => s.id)).toContain('pagina-anuncio');
+    expect(r.senales.map((s) => s.id)).not.toContain('sin-datos');
+  });
+
+  it('rojo con varias pistas moderadas juntas', () => {
+    const enlace = analizarEnlace('https://tienda-ejemplo.com/producto')!;
+    const r = evaluarCompra(enlace, datos({ formasPago: ['tarjeta'], opinionesProducto: 500 }), undefined, {
+      estadoPagina: 'leida',
+      publicidad: ['personas-modelo', 'suscripcion'],
+    });
+    expect(r.veredicto).toBe('rojo');
+  });
+
+  it('una rebaja grande en una tienda conocida no basta para el rojo', () => {
+    const enlace = analizarEnlace('https://www.elcorteingles.es/moda/abrigo')!;
+    const tienda = buscarTienda(enlace.dominio);
+    const r = evaluarCompra(enlace, datos({ formasPago: ['tarjeta'], opinionesProducto: 80 }), tienda, {
+      estadoPagina: 'leida',
+      publicidad: ['descuento-exagerado'],
+    });
+    expect(r.veredicto).not.toBe('rojo');
   });
 });
 

@@ -2,9 +2,8 @@
  * Reglas fijas que deciden el semáforo de una compra.
  * La IA solo aporta datos; aquí no interviene: mismas entradas, mismo resultado.
  */
-import { calcularVeredicto } from '../enlaces/analizarEnlace';
 import type { AnalisisEnlace, Comprobacion, Senal, Veredicto } from '../enlaces/tipos';
-import type { DatosCompra, FormaPago } from './tipos';
+import type { DatosCompra, FormaPago, IndicioPublicidad, InformeProducto } from './tipos';
 import type { Tienda } from './tiendas';
 
 const PAGO_SEGURO: FormaPago[] = ['tarjeta', 'paypal', 'apple_pay', 'google_pay', 'contrareembolso'];
@@ -30,7 +29,66 @@ export interface EvaluacionCompra {
   datosLeidos: string[];
 }
 
-export function evaluarCompra(enlace: AnalisisEnlace, datos: DatosCompra | null, tienda: Tienda | undefined): EvaluacionCompra {
+/** Lo que sabemos de la página además de sus datos (si se pudo leer y si es publicidad). */
+export interface ContextoPagina {
+  estadoPagina?: InformeProducto['estadoPagina'];
+  publicidad?: IndicioPublicidad[];
+}
+
+const SENALES_PUBLICIDAD: Record<IndicioPublicidad, Omit<Senal, 'id'>> = {
+  publirreportaje: {
+    gravedad: 'alta',
+    titulo: 'Es un anuncio disfrazado',
+    detalle: 'La propia página reconoce en letra pequeña que es publicidad, aunque parezca una noticia, una reseña o una tienda normal.',
+  },
+  'personas-modelo': {
+    gravedad: 'media',
+    titulo: 'Las personas que salen son modelos',
+    detalle: 'La página admite que las fotos o los testimonios no son de clientes reales.',
+  },
+  'testimonios-repetidos': {
+    gravedad: 'media',
+    titulo: 'Opiniones puestas por la propia página',
+    detalle: 'Muestra muchas opiniones «verificadas» que no se pueden comprobar. Las tiendas serias usan valoraciones de otras webs.',
+  },
+  'promesa-milagro': {
+    gravedad: 'media',
+    titulo: 'Promete resultados exagerados',
+    detalle: 'Usa frases como «el truco secreto» o «la verdad que no te cuentan». Es una técnica típica de anuncios engañosos.',
+  },
+  suscripcion: {
+    gravedad: 'media',
+    titulo: 'Puede incluir una suscripción',
+    detalle: 'Menciona suscripciones o pruebas gratuitas: podrían cobrarte cada mes sin que te des cuenta. Lee bien antes de pagar.',
+  },
+  'fuera-ue': {
+    gravedad: 'media',
+    titulo: 'La empresa está fuera de Europa',
+    detalle: 'La propia página avisa de que devolverlo o reclamar puede ser difícil.',
+  },
+  'descuento-exagerado': {
+    gravedad: 'baja',
+    titulo: 'Descuentos enormes',
+    detalle: 'Rebajas del 50 % o más con precios tachados que a menudo nunca existieron.',
+  },
+  urgencia: {
+    gravedad: 'baja',
+    titulo: 'Te mete prisa',
+    detalle: 'Habla de «tiempo limitado» o «últimas unidades» para que no lo pienses.',
+  },
+  'redirige-a-tienda': {
+    gravedad: 'baja',
+    titulo: 'Te manda a comprar a otra web',
+    detalle: 'Esta página no vende: es un anuncio que lleva a otra tienda. Revisa también esa otra web.',
+  },
+};
+
+export function evaluarCompra(
+  enlace: AnalisisEnlace,
+  datos: DatosCompra | null,
+  tienda: Tienda | undefined,
+  contexto: ContextoPagina = {},
+): EvaluacionCompra {
   // Las señales del enlace (acortadores, terminaciones raras…) también cuentan.
   const senales: Senal[] = [...enlace.senales];
   const comprobaciones: Comprobacion[] = enlace.comprobaciones.filter((c) => c.id !== 'oficial');
@@ -76,21 +134,21 @@ export function evaluarCompra(enlace: AnalisisEnlace, datos: DatosCompra | null,
         titulo: 'El envío tarda más de 10 días',
         detalle: 'Suele venir de fuera de Europa. Devolverlo puede ser lento o costoso.',
       });
-    } else if (tienda?.envioLejano && datos.entregaDiasMax === null) {
-      senales.push({
-        id: 'envio-lejano',
-        gravedad: 'baja',
-        titulo: 'Puede venir de muy lejos',
-        detalle: 'Muchos productos de esta web se envían desde Asia. Devolverlos puede ser lento.',
-      });
     }
 
-    if (datos.opinionesProducto !== null && datos.opinionesProducto < 5) {
+    const opiniones = datos.opinionesProducto;
+    if (opiniones !== null && opiniones < 10) {
+      // Con 0, 1 o 2 opiniones no hay ninguna garantía: cuenta como señal seria.
       senales.push({
         id: 'pocas-opiniones',
-        gravedad: 'baja',
-        titulo: datos.opinionesProducto === 0 ? 'Nadie ha opinado sobre este producto' : 'Este producto casi no tiene opiniones',
-        detalle: 'No hay forma de saber cómo es de verdad antes de recibirlo.',
+        gravedad: opiniones <= 2 ? 'media' : 'baja',
+        titulo:
+          opiniones === 0
+            ? 'Nadie ha opinado sobre este producto'
+            : opiniones === 1
+              ? 'Solo tiene 1 opinión'
+              : `Solo tiene ${opiniones} opiniones`,
+        detalle: 'Hay muy pocas opiniones para saber cómo es de verdad. Puede no parecerse a las fotos.',
       });
     } else if (datos.notaProducto !== null && datos.notaProducto < 3.5 && (datos.opinionesProducto ?? 0) >= 5) {
       senales.push({
@@ -111,13 +169,53 @@ export function evaluarCompra(enlace: AnalisisEnlace, datos: DatosCompra | null,
     }
   }
 
+  if (tienda?.envioLejano && (datos?.entregaDiasMax ?? null) === null) {
+    senales.push({
+      id: 'envio-lejano',
+      gravedad: 'baja',
+      titulo: 'Puede venir de muy lejos',
+      detalle: 'Muchos productos de esta web se envían desde Asia. Devolverlos puede ser lento.',
+    });
+  }
+
+  // Página que no hemos podido leer: no se puede dar el visto bueno sin ver el producto.
+  const esPublicidad = (contexto.publicidad?.length ?? 0) > 0;
+  const tiendaConRiesgo = !tienda || tienda.tipo === 'mercado' || tienda.tipo === 'mixta';
+  if (!datos && !esPublicidad && tiendaConRiesgo && contexto.estadoPagina !== 'no_valida') {
+    senales.push({
+      id: 'sin-datos',
+      gravedad: 'media',
+      titulo: 'No hemos podido ver el producto',
+      detalle: 'Sin ver opiniones, vendedor ni formas de pago no podemos decir que sea fiable. Puedes enviarnos una captura de la página.',
+    });
+  }
+
+  for (const indicio of contexto.publicidad ?? []) {
+    const senal = SENALES_PUBLICIDAD[indicio];
+    if (senal) senales.push({ id: `publicidad-${indicio}`, ...senal });
+  }
+
   const ordenadas = [...senales].sort((a, b) => peso(a) - peso(b));
   return {
-    veredicto: calcularVeredicto(ordenadas, false),
+    veredicto: veredictoCompra(ordenadas),
     senales: ordenadas,
     comprobaciones,
     datosLeidos: datos ? frasesDatos(datos) : [],
   };
+}
+
+/**
+ * En una compra, varias señales moderadas juntas ya son motivo para no comprar
+ * (más estricto que en los enlaces). «No hemos podido ver el producto» no suma
+ * para el rojo: es falta de datos, no una prueba en contra.
+ */
+export function veredictoCompra(senales: Senal[]): Veredicto {
+  if (senales.some((s) => s.gravedad === 'alta')) return 'rojo';
+  const medias = senales.filter((s) => s.gravedad === 'media' && s.id !== 'sin-datos').length;
+  const bajas = senales.filter((s) => s.gravedad === 'baja').length;
+  if (medias >= 2 || (medias >= 1 && bajas >= 2)) return 'rojo';
+  if (medias > 0 || bajas >= 2 || senales.some((s) => s.id === 'sin-datos')) return 'ambar';
+  return 'verde';
 }
 
 /** Convierte los datos en frases para leer en voz alta o de un vistazo. */

@@ -252,3 +252,36 @@ describe('listas de webs de engaño y VirusTotal en el resultado', () => {
     );
   });
 });
+
+describe('páginas de anuncio y enlaces cortos de Google', () => {
+  it('share.google es un enlace corto de Google, no una imitación', () => {
+    const r = analizarEnlace('https://share.google/PO6GlRNQWc3zSxyLR')!;
+    expect(r.senales.map((s) => s.id)).not.toContain('marca');
+    expect(r.senales.map((s) => s.id)).toContain('acortador');
+  });
+
+  it.each([
+    'https://lp.ratgeber-gadgets.com/fgu-adv-es-v9?rtkcid=6aee326acab696f45d209ba6&rtkcmpid=6ae8ec788986ad97be5b3787',
+    'https://cart.tryhalogrow.com/ap/products-order/es/?utm_source=aff&ev_click_id=2041&ev_oid=20&sub5=Lzk',
+  ])('%s parece una página de anuncio', (enlace) => {
+    const r = analizarEnlace(enlace)!;
+    expect(r.senales.map((s) => s.id)).toContain('pagina-anuncio');
+    expect(r.veredicto).toBe('ambar');
+  });
+
+  it('avisa de forma leve con un nombre típico de webs de anuncios', () => {
+    expect(analizarEnlace('https://niceproductsonline.com/coffee-booster-es-wn/')!.senales.map((s) => s.id)).toContain('posible-anuncio');
+  });
+
+  it.each([
+    'https://www.amazon.es/dp/B0?tag=blog-21',
+    'https://www.pccomponentes.com/portatil?utm_source=google&gclid=x',
+    'https://go.microsoft.com/fwlink/?linkid=1',
+    'https://get.adobe.com/reader/',
+    'https://checkout.stripe.com/c/pay/cs_test',
+  ])('no da falsos avisos en %s', (enlace) => {
+    const ids = analizarEnlace(enlace)!.senales.map((s) => s.id);
+    expect(ids).not.toContain('pagina-anuncio');
+    expect(ids).not.toContain('enlace-afiliado');
+  });
+});

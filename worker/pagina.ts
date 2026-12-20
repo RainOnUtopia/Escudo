@@ -169,6 +169,18 @@ export function prepararHtml(html: string): HtmlPreparado {
   }
 
   // 2. Cuerpo sin scripts, estilos ni comentarios, hasta un tamaño máximo.
+  const cuerpo = cuerpoSinScripts(html, bajo);
+  const preparado: HtmlPreparado = { cabeza, jsonLd, cuerpo };
+  ultimo = { html, preparado };
+  return preparado;
+}
+
+
+/**
+ * HTML sin scripts, estilos ni comentarios, hasta MAX_CUERPO caracteres.
+ * `bajo` es el mismo trozo de `html` (desde el principio) en minúsculas.
+ */
+export function cuerpoSinScripts(html: string, bajo = html.slice(0, MAX_ESCANEO).toLowerCase()): string {
   const trozos: string[] = [];
   let tamano = 0;
   let i = 0;
@@ -204,9 +216,7 @@ export function prepararHtml(html: string): HtmlPreparado {
     tamano += fin + 1 - abre;
     i = fin + 1;
   }
-  const preparado: HtmlPreparado = { cabeza, jsonLd, cuerpo: trozos.join('').slice(0, MAX_CUERPO) };
-  ultimo = { html, preparado };
-  return preparado;
+  return trozos.join('').slice(0, MAX_CUERPO);
 }
 
 /* ---------- Datos estructurados (schema.org en JSON-LD y etiquetas meta) ---------- */

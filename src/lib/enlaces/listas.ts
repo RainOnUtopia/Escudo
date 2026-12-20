@@ -56,7 +56,7 @@ export const MARCAS: Marca[] = [
   { nombre: 'Netflix', claves: ['netflix'], oficiales: ['netflix.com'] },
   { nombre: 'Apple', claves: ['apple', 'appleid', 'icloud'], oficiales: ['apple.com', 'icloud.com'] },
   { nombre: 'Microsoft', claves: ['microsoft', 'outlook', 'office365'], oficiales: ['microsoft.com', 'microsoftonline.com', 'outlook.com', 'live.com', 'office.com', 'office365.com'] },
-  { nombre: 'Google', claves: ['google', 'gmail'], oficiales: ['google.com', 'google.es', 'gmail.com'] },
+  { nombre: 'Google', claves: ['google', 'gmail'], oficiales: ['google.com', 'google.es', 'gmail.com', 'share.google', 'goo.gl', 'g.co', 'search.app'] },
   { nombre: 'WhatsApp', claves: ['whatsapp'], oficiales: ['whatsapp.com', 'whatsapp.net', 'wa.me'] },
   { nombre: 'Iberdrola', claves: ['iberdrola'], oficiales: ['iberdrola.es', 'iberdrola.com'] },
   { nombre: 'Endesa', claves: ['endesa'], oficiales: ['endesa.com', 'endesa.es'] },
@@ -76,7 +76,28 @@ export const ACORTADORES = new Set([
   'bit.ly', 'tinyurl.com', 't.co', 'cutt.ly', 'is.gd', 'ow.ly', 'rebrand.ly',
   'shorturl.at', 'acortar.link', 'rb.gy', 'tiny.cc', 'shorturl.asia', 'urlz.fr',
   'bitly.com', 'goo.su', 'v.gd', 'lnkd.in', 's.id', 'qrco.de', 'linktr.ee',
+  // Enlaces cortos de Google («Compartir» desde el buscador o Lens) y otros servicios.
+  'share.google', 'goo.gl', 'g.co', 'search.app', 'tiny.one', 'shorturl.me',
 ]);
+
+/**
+ * Parámetros que añaden las redes de afiliados y de compra de anuncios para saber
+ * qué anuncio llevó a la compra y pagar la comisión. Son legales, pero muy típicos
+ * de los embudos de publicidad engañosa (falsas noticias que llevan a una tienda).
+ */
+export const PARAMETROS_AFILIADOS = [
+  'rtkcid', 'rtkcmpid', // RedTrack
+  'ev_click_id', 'ev_oid', 'ev_aid', // Everflow
+  'sub1', 'sub2', 'sub3', 'sub4', 'sub5', 'aff_sub', 'aff_sub2', 'aff_id', 'affid', 'affiliate_id',
+  'clickid', 'click_id', 'cmpid', 'voluumdata', 'cep', 'lptoken', 'binomid', 'hop', 'tid',
+];
+
+/** Palabras de dominios y rutas de páginas de anuncio («landing pages» y publirreportajes). */
+export const PISTAS_PAGINA_ANUNCIO = {
+  subdominios: ['lp', 'landing', 'promo', 'offer', 'offers', 'presell', 'trk', 'track', 'cart', 'checkout'],
+  palabrasDominio: ['ratgeber', 'gadget', 'gadgets', 'insider', 'productsonline', 'niceproducts', 'topproducts', 'bestproducts', 'trendingproducts', 'dailydeals', 'superdeals', 'healthinsider', 'newsreport', 'consumerreport'],
+  palabrasRuta: ['adv', 'advertorial', 'presell', 'prelander', 'lander', 'lp', 'products-order', 'order-now', 'special-offer'],
+};
 
 /** Terminaciones de dominio que se usan mucho en estafas por ser muy baratas. */
 export const TERMINACIONES_RIESGO = new Set([

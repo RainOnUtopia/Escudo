@@ -143,8 +143,15 @@ export default function App() {
     );
     if (id !== consultaActual.current) return; // La persona ya comprobó otra cosa.
     setSinListas(fallos > 0);
-    setAnalisis(conMensaje(masSospechoso(combinados), textoMensaje));
+    const peor = masSospechoso(combinados);
+    setAnalisis(conMensaje(peor, textoMensaje));
     setConsultando(false);
+
+    // 2 o 3 enlaces sin peligro claro (por ejemplo, un anuncio y su enlace corto de Google):
+    // se lee también la página del más sospechoso por si es una tienda o un anuncio.
+    if (peor && locales.length <= 3 && peor.veredicto !== 'rojo' && textoMensaje.senales.length === 0) {
+      await revisarEnlace(peor, { forzarCompra: false, consultarListas: false, sustituir: true });
+    }
   }
 
   /** Cambia de pantalla sin añadir un paso al botón «atrás» (para no volver a la de carga). */
@@ -159,7 +166,10 @@ export default function App() {
    * el resultado del enlace. `forzarCompra`: la persona ha dicho que va a comprar.
    * `consultarListas` es false cuando el enlace ya pasó por las listas.
    */
-  async function revisarEnlace(local: AnalisisEnlace, opciones: { forzarCompra: boolean; consultarListas: boolean }) {
+  async function revisarEnlace(
+    local: AnalisisEnlace,
+    opciones: { forzarCompra: boolean; consultarListas: boolean; sustituir?: boolean },
+  ) {
     const id = ++consultaActual.current;
     const tienda = buscarTienda(local.dominio);
     setAnalisis(local);
@@ -167,19 +177,21 @@ export default function App() {
     setCompraInforme(null);
     setCompraCargando(true);
     setConsultando(false);
-    ir('compra');
+    if (opciones.sustituir) sustituirPantalla('compra');
+    else ir('compra');
 
     const [remoto, informe] = await Promise.all([
       opciones.consultarListas ? consultarServidor(local.enlace) : Promise.resolve(null),
       consultarProducto(local.enlace),
     ]);
     if (id !== consultaActual.current) return; // La persona ya comprobó otra cosa.
-    setSinListas(opciones.consultarListas && !remoto);
+    if (opciones.consultarListas) setSinListas(!remoto);
     setAnalisis(remoto ? combinarInforme(local, remoto) : local);
     setCompraInforme(informe);
     setCompraCargando(false);
 
-    const paginaDeTienda = informe?.estadoPagina === 'leida';
+    // Las páginas de anuncio (aunque no vendan directamente) también se revisan como compra.
+    const paginaDeTienda = informe?.estadoPagina === 'leida' || (informe?.publicidad?.length ?? 0) > 0;
     // Tienda conocida cuya página no se pudo leer: se muestra igualmente su ficha.
     const tiendaSinLeer = tienda !== undefined && informe?.estadoPagina !== 'no_es_tienda' && informe?.estadoPagina !== 'no_valida';
     if (!opciones.forzarCompra && !paginaDeTienda && !tiendaSinLeer) sustituirPantalla('resultado');
@@ -207,7 +219,15 @@ export default function App() {
       );
     case 'compra':
       return analisis ? (
-        <ResultadoCompra ir={ir} enlace={analisis} textoOriginal={texto} tienda={compraTienda} informe={compraInforme} cargando={compraCargando} />
+        <ResultadoCompra
+          ir={ir}
+          enlace={analisis}
+          textoOriginal={texto}
+          tienda={compraTienda}
+          informe={compraInforme}
+          cargando={compraCargando}
+          alNuevoInforme={setCompraInforme}
+        />
       ) : (
         <Inicio ir={ir} letraGrande={letraGrande} cambiarLetra={() => setLetraGrande((g) => !g)} />
       );

@@ -8,6 +8,8 @@ Kit de ciberseguridad **gratuito** para que cualquier persona, sin conocimientos
 
 - **Comprobar algo sospechoso:** pegas un SMS, un WhatsApp, un correo o un enlace y recibes un semáforo (rojo, ámbar o verde), los motivos y qué hacer.
 - **Revisar una compra:** pegas el enlace de un producto de cualquier tienda (grande, pequeña o desconocida) y la app lee la página por ti: precio, plazo de entrega, formas de pago, vendedor y opiniones, explicados en frases sencillas, con consejos antes de pagar. Si la web no es una tienda, se muestra el resultado normal del enlace y no se usa la IA.
+- **Detectar anuncios engañosos:** reconoce las falsas noticias que venden un producto (publirreportajes), las tiendas de embudo con descuentos enormes, prisas, opiniones puestas por la propia página, modelos haciéndose pasar por clientes y suscripciones escondidas. Muchas lo admiten en letra pequeña, y la app lo busca con reglas fijas (sin IA). También avisa de enlaces de redes de afiliados y de páginas de anuncio por su dirección.
+- **Compras con pocas garantías:** con 0–2 opiniones, o si la tienda no deja leer su página, nunca sale en verde. En ese caso se puede enviar una captura del producto: la imagen se lee en el móvil y solo se envía el texto.
 - **Estafas que circulan:** avisos recientes de INCIBE para la ciudadanía (título, fecha y enlace al aviso original) y una guía de las estafas más comunes en España, con cómo reconocerlas y qué hacer. Desde un resultado, el botón «Cómo funciona este engaño» abre la guía correspondiente.
 - **La guía se actualiza sola:**
   - Dos veces al día, cada aviso nuevo de INCIBE se enlaza con su guía (palabras clave, sin IA) y la guía se marca como «Circula ahora».
@@ -57,7 +59,7 @@ Para no acusar a webs legítimas, de la lista se quitan las plataformas grandes 
 ## Privacidad
 
 - El texto pegado **no sale del dispositivo**; al servidor solo viajan los enlaces.
-- El servidor **no guarda ni registra** enlaces. Solo visita la página cuando se revisa una compra, sin cookies y sin los parámetros de seguimiento del enlace.
+- El servidor **no guarda ni registra** enlaces. Solo visita la página cuando se revisa una compra, sin cookies y sin los parámetros de seguimiento del enlace. El texto de una captura de producto se analiza y se descarta.
 - La IA solo copia datos de la página a un formato fijo; el semáforo lo deciden reglas fijas, nunca la IA.
 - Sin cuentas, sin anuncios, sin rastreadores. La tipografía se sirve desde la propia app.
 - La app incluye una pantalla «Tu privacidad» que lo explica en lenguaje sencillo.

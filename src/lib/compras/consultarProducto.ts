@@ -1,20 +1,32 @@
-import type { InformeProducto } from './tipos';
+import { INDICIOS_PUBLICIDAD, type InformeProducto } from './tipos';
 
-/** Pide al servidor que lea la página del producto. null si no hay conexión o falla. */
+/** Pide al servidor que lea la página de un producto. Devuelve null si no hay conexión. */
 export async function consultarProducto(enlace: string, tiempoMaximoMs = 25000): Promise<InformeProducto | null> {
+  return pedir('/api/producto', { enlace }, tiempoMaximoMs);
+}
+
+/** Envía el texto leído de una captura de la página del producto. */
+export async function consultarTextoProducto(texto: string, tiempoMaximoMs = 25000): Promise<InformeProducto | null> {
+  return pedir('/api/producto-texto', { texto: texto.slice(0, 9000) }, tiempoMaximoMs);
+}
+
+async function pedir(ruta: string, cuerpo: unknown, tiempoMaximoMs: number): Promise<InformeProducto | null> {
   try {
-    const respuesta = await fetch('/api/producto', {
+    const respuesta = await fetch(ruta, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ enlace }),
+      body: JSON.stringify(cuerpo),
       signal: AbortSignal.timeout(tiempoMaximoMs),
       cache: 'no-store',
     });
     if (!respuesta.ok) return null;
     const datos = (await respuesta.json()) as Partial<InformeProducto>;
-    return typeof datos.estadoPagina === 'string' && typeof datos.estadoIA === 'string' && 'datos' in datos
-      ? (datos as InformeProducto)
-      : null;
+    if (typeof datos.estadoPagina !== 'string' || typeof datos.estadoIA !== 'string' || !('datos' in datos)) return null;
+    // Solo se aceptan pistas conocidas: el texto que se muestra sale de la app, no del servidor.
+    const publicidad = Array.isArray(datos.publicidad)
+      ? datos.publicidad.filter((p) => INDICIOS_PUBLICIDAD.includes(p))
+      : [];
+    return { ...(datos as InformeProducto), publicidad };
   } catch {
     return null;
   }

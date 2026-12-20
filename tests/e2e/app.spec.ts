@@ -82,6 +82,36 @@ test('una web oficial sale en verde', async ({ page }) => {
   await expect(page.getByText('Es la web oficial de Renfe.')).toBeVisible();
 });
 
+test('un anuncio disfrazado con su enlace corto de Google sale en rojo', async ({ page }) => {
+  const problemas = vigilarConsola(page);
+  await page.route('**/api/producto', (r) =>
+    r.fulfill({ json: { estadoPagina: 'no_es_tienda', estadoIA: 'no_usada', datos: null, publicidad: ['publirreportaje', 'urgencia'] } }),
+  );
+  await page.goto('/');
+  await page.getByRole('button', { name: /Comprobar algo/ }).click();
+  await page
+    .getByLabel('Pega aquí el mensaje o el enlace')
+    .fill('lp.ratgeber-gadgets.com/fgu-adv-es-v9?rtkcid=6aee326a&rtkcmpid=6ae8ec78 https://share.google/PO6GlRNQWc3zSxyLR');
+  await page.getByRole('button', { name: 'Comprobar', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mejor no compres aquí');
+  await expect(page.getByText('Es un anuncio disfrazado')).toBeVisible();
+  await expect(page.getByText('Se hace pasar por Google')).toBeHidden();
+  await accesible(page);
+  expect(problemas).toEqual([]);
+});
+
+test('una tienda que no deja leer su página no sale en verde y ofrece revisar una captura', async ({ page }) => {
+  await page.route('**/api/producto', (r) => r.fulfill({ json: { estadoPagina: 'bloqueada', estadoIA: 'no_usada', datos: null } }));
+  await page.goto('/');
+  await page.getByRole('button', { name: /Comprobar algo/ }).click();
+  await page.getByLabel('Pega aquí el mensaje o el enlace').fill('https://www.joom.com/es/products/6748207b0f8f210197c9a281');
+  await page.getByRole('button', { name: 'Comprobar', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Compra con precaución');
+  await expect(page.getByText('No hemos podido ver el producto')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Revisar una captura del producto' })).toBeVisible();
+  await accesible(page);
+});
+
 test('una captura de pantalla se lee en el móvil', async ({ page }) => {
   const problemas = vigilarConsola(page);
   await page.goto('/');

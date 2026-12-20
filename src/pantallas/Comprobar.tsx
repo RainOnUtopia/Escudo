@@ -115,9 +115,7 @@ export function Comprobar({ ir, textoInicial, alComprobar }: Props) {
           ref={selectorImagen}
           type="file"
           accept="image/*"
-          className="solo-lectores"
-          tabIndex={-1}
-          aria-hidden="true"
+          hidden
           onChange={(e) => void leerCaptura(e)}
         />
         <button

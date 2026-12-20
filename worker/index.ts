@@ -7,7 +7,7 @@
 import { comprobar, type EnvComprobar } from './comprobar';
 import { error, json } from './http';
 import { infoListas } from './listas';
-import { analizarProducto, type EnvProducto } from './producto';
+import { analizarProducto, analizarTextoProducto, type EnvProducto } from './producto';
 
 interface Env extends EnvComprobar, EnvProducto {
   ASSETS: Fetcher;
@@ -52,6 +52,13 @@ async function atender(request: Request, env: Env, ctx: ExecutionContext): Promi
       return error(405, 'método no permitido', { Allow: 'POST' });
     }
     return analizarProducto(request, env, ctx);
+  }
+
+  if (pathname === '/api/producto-texto') {
+    if (request.method !== 'POST') {
+      return error(405, 'método no permitido', { Allow: 'POST' });
+    }
+    return analizarTextoProducto(request, env);
   }
 
   // Diagnóstico: dice si las claves y la IA están configuradas, sin mostrar ninguna clave.
