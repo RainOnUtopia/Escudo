@@ -63,6 +63,8 @@ export interface InformeProducto {
   urlFinal?: string;
   /** Páginas de condiciones de la misma web (envíos, devoluciones, aviso legal…), máx. 5. */
   paginasCondiciones?: string[];
+  /** La página muestra el sello de Confianza Online (y el enlace de su ficha, si lo tiene). */
+  selloConfianzaOnline?: { enlace: string | null } | null;
 }
 
 /** Pistas técnicas del código de la página. */
@@ -88,16 +90,22 @@ export type HallazgoCondiciones =
   | 'empresa-asia'
   | 'correo-gratuito'
   | 'tienda-asia'
+  | 'nif-invalido'
+  | 'sin-domicilio'
+  | 'sello-falso'
   // Puntos a favor
   | 'devolucion-ok'
   | 'empresa-ok'
   | 'telefono'
-  | 'envio-europa';
+  | 'envio-europa'
+  | 'registro'
+  | 'sello-ok';
 
 export const HALLAZGOS_CONDICIONES: HallazgoCondiciones[] = [
   'sin-devoluciones', 'devolucion-corta', 'solo-vale', 'cobran-devolucion', 'devolucion-pagas-tu', 'devolucion-lejos',
   'video-desembalaje', 'sin-cancelacion', 'envio-desde-asia', 'envio-muy-largo', 'preparacion-larga', 'plantilla',
-  'sin-empresa', 'empresa-asia', 'correo-gratuito', 'tienda-asia', 'devolucion-ok', 'empresa-ok', 'telefono', 'envio-europa',
+  'sin-empresa', 'empresa-asia', 'correo-gratuito', 'tienda-asia', 'nif-invalido', 'sin-domicilio', 'sello-falso',
+  'devolucion-ok', 'empresa-ok', 'telefono', 'envio-europa', 'registro', 'sello-ok',
 ];
 
 /** Respuesta de POST /api/condiciones (una página de condiciones cada vez). */
@@ -107,8 +115,14 @@ export interface ResultadoPaginaCondiciones {
   hallazgos: HallazgoCondiciones[];
   devolucionDias: number | null;
   entregaDiasMax: number | null;
-  /** La página dice qué empresa vende (NIF, CIF, registro mercantil…). */
+  /** La página dice qué empresa vende (NIF/CIF válido, registro mercantil o identificador extranjero). */
   empresa: boolean;
+  /** NIF/CIF español encontrado: válido, con el dígito de control mal, o ninguno. */
+  nif?: 'valido' | 'invalido' | null;
+  /** Da una dirección postal (con código postal). */
+  domicilio?: boolean;
+  /** Indica la inscripción en el Registro Mercantil. */
+  registro?: boolean;
   /** Es un aviso legal o unas condiciones generales (donde debería figurar la empresa). */
   esLegal: boolean;
 }

@@ -7,7 +7,8 @@
 import { comprobar, type EnvComprobar } from './comprobar';
 import { error, json } from './http';
 import { infoListas } from './listas';
-import { analizarCondiciones } from './condiciones';
+import { analizarCondiciones, comprobarSello } from './condiciones';
+import { infoPopularidad } from './popularidad';
 import { analizarProducto, type EnvProducto } from './producto';
 
 interface Env extends EnvComprobar, EnvProducto {
@@ -62,15 +63,23 @@ async function atender(request: Request, env: Env, ctx: ExecutionContext): Promi
     return analizarCondiciones(request);
   }
 
+  if (pathname === '/api/sello') {
+    if (request.method !== 'POST') {
+      return error(405, 'método no permitido', { Allow: 'POST' });
+    }
+    return comprobarSello(request);
+  }
+
   // Diagnóstico: dice si las claves y la IA están configuradas, sin mostrar ninguna clave.
   if (pathname === '/api/estado' && request.method === 'GET') {
-    const listas = await infoListas(env.ASSETS);
+    const [listas, popularidad] = await Promise.all([infoListas(env.ASSETS), infoPopularidad(env.ASSETS)]);
     return json({
       safeBrowsing: Boolean(env.SAFE_BROWSING_API_KEY),
       urlhaus: Boolean(env.URLHAUS_AUTH_KEY),
       virustotal: Boolean(env.VIRUSTOTAL_API_KEY),
       ia: Boolean(env.AI),
       listas: listas ? { fecha: listas.fecha, entradas: listas.entradas, fuentes: listas.fuentes } : null,
+      popularidad,
       actualizacionListas: Boolean(env.DEPLOY_HOOK_URL?.startsWith(PREFIJO_HOOK)),
     });
   }

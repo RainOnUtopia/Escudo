@@ -12,6 +12,7 @@ import type {
   InformeCondiciones,
   InformeProducto,
 } from './tipos';
+import { precioImposible } from './precios';
 import type { Tienda } from './tiendas';
 
 const PAGO_SEGURO: FormaPago[] = ['tarjeta', 'paypal', 'apple_pay', 'google_pay', 'contrareembolso'];
@@ -150,6 +151,21 @@ const SENALES_CONDICIONES: Partial<Record<HallazgoCondiciones, Omit<Senal, 'id'>
     titulo: 'La tienda está registrada en Asia',
     detalle: 'Aunque la web esté en español, la tienda dice estar en Asia. Reclamar será difícil.',
   },
+  'nif-invalido': {
+    gravedad: 'alta',
+    titulo: 'Su NIF no es válido',
+    detalle: 'El número de identificación fiscal que muestra no existe: está mal copiado o es inventado. Las tiendas falsas lo hacen para parecer legales.',
+  },
+  'sin-domicilio': {
+    gravedad: 'baja',
+    titulo: 'No da una dirección',
+    detalle: 'La ley obliga a indicar un domicilio. Sin él, es difícil reclamar.',
+  },
+  'sello-falso': {
+    gravedad: 'alta',
+    titulo: 'Muestra un sello de confianza que no tiene',
+    detalle: 'Enseña el sello de Confianza Online, pero no aparece entre las empresas adheridas. Es un engaño para parecer fiable.',
+  },
   'correo-gratuito': {
     gravedad: 'media',
     titulo: 'Solo dan un correo gratuito',
@@ -162,8 +178,10 @@ function comprobacionesCondiciones(c: InformeCondiciones): Comprobacion[] {
   if (c.hallazgos.includes('devolucion-ok') && c.devolucionDias !== null) {
     lista.push({ id: 'devolucion-ok', texto: `Sus condiciones permiten devolverlo en ${c.devolucionDias} días.` });
   }
-  if (c.hallazgos.includes('empresa-ok')) lista.push({ id: 'empresa-ok', texto: 'Dice qué empresa vende (con su NIF o registro).' });
+  if (c.hallazgos.includes('empresa-ok')) lista.push({ id: 'empresa-ok', texto: 'Dice qué empresa vende, con un NIF válido o sus datos de registro.' });
   if (c.hallazgos.includes('envio-europa')) lista.push({ id: 'envio-europa', texto: 'Dice que envía desde España o Europa.' });
+  if (c.hallazgos.includes('registro')) lista.push({ id: 'registro', texto: 'Indica su inscripción en el Registro Mercantil.' });
+  if (c.hallazgos.includes('sello-ok')) lista.push({ id: 'sello-ok', texto: 'Está adherida al sello Confianza Online (lo hemos comprobado).' });
   if (c.hallazgos.includes('telefono')) lista.push({ id: 'telefono', texto: 'Da un teléfono de contacto.' });
   return lista;
 }
@@ -302,6 +320,19 @@ export function evaluarCompra(
     }
   }
 
+  // Producto caro y muy imitado a un precio imposible.
+  const imposible = datos ? precioImposible(datos.producto, datos.precio, datos.moneda) : null;
+  if (imposible && datos?.precio != null) {
+    // En webs de segunda mano un precio bajo puede ser real: se avisa, pero sin dar rojo por sí solo.
+    const muyBajo = datos.precio < imposible.minimo / 2 && !esSegundaMano(enlace.dominio);
+    senales.push({
+      id: 'precio-imposible',
+      gravedad: muyBajo ? 'alta' : 'media',
+      titulo: 'Precio demasiado bueno para ser verdad',
+      detalle: `Es muy raro encontrar ${imposible.producto} por menos de ${imposible.minimo} €. Suele ser una estafa o una imitación.`,
+    });
+  }
+
   if (tienda?.envioLejano && (datos?.entregaDiasMax ?? null) === null) {
     senales.push({
       id: 'envio-lejano',
@@ -368,7 +399,7 @@ export function evaluarCompra(
   }
 
   // Tienda desconocida: para el verde hace falta alguna garantía (plazo de devolución o empresa identificada).
-  const hayGarantia = comprobaciones.some((c) => c.id === 'devolucion-ok' || c.id === 'empresa-ok');
+  const hayGarantia = comprobaciones.some((c) => ['devolucion-ok', 'empresa-ok', 'sello-ok', 'popular'].includes(c.id));
   const yaAvisado = senales.some((x) => ['sin-condiciones', 'condiciones-sin-empresa', 'sin-datos'].includes(x.id));
   if (!tienda && !hayGarantia && !yaAvisado && veredictoCompra(senales) === 'verde') {
     senales.push({
@@ -400,6 +431,11 @@ export function veredictoCompra(senales: Senal[]): Veredicto {
   if (medias >= 2 || (medias >= 1 && bajas >= 2)) return 'rojo';
   if (medias > 0 || bajas >= 2 || senales.some((s) => s.id === 'sin-datos')) return 'ambar';
   return 'verde';
+}
+
+const SEGUNDA_MANO = ['wallapop.com', 'vinted.es', 'vinted.com', 'milanuncios.com', 'ebay.es', 'ebay.com', 'backmarket.es', 'todocoleccion.net'];
+function esSegundaMano(dominio: string): boolean {
+  return SEGUNDA_MANO.includes(dominio.toLowerCase());
 }
 
 /** Convierte los datos en frases para leer en voz alta o de un vistazo. */

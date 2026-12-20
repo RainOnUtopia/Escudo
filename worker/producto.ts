@@ -10,7 +10,7 @@
 import type { InformeProducto } from '../src/lib/compras/tipos';
 import { combinarDatos, pedirDatosIA, type ServicioIA } from './ia';
 import { claveCliente, error, json, LimitePeticiones, leerPeticionJson, sha256 } from './http';
-import { buscarPaginasCondiciones, detectarPlataforma, detectarTecnicas, etiquetasDeCodigo } from './condiciones';
+import { buscarPaginasCondiciones, buscarSelloConfianza, detectarPlataforma, detectarTecnicas, etiquetasDeCodigo } from './condiciones';
 import { detectarPublicidad, textoParaPublicidad } from './publicidad';
 import { descargarPagina, esDireccionPublica, extraerDatosEstructurados, htmlATexto, limpiarEnlace, pareceTienda } from './pagina';
 
@@ -75,6 +75,7 @@ export async function analizarProducto(
     tecnicas: detectarTecnicas(pagina.html, codigo),
     urlFinal: pagina.url.href,
     paginasCondiciones: buscarPaginasCondiciones(recorte, pagina.url, plataforma, bajo),
+    selloConfianzaOnline: buscarSelloConfianza(recorte, bajo),
   };
 
   // Si no es una tienda (una noticia, un banco, una web pública…), no se gasta la IA.

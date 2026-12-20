@@ -12,6 +12,7 @@ import { HOSTING_GRATUITO } from '../src/lib/enlaces/listas';
 import { desacortar, esAcortador } from './desacortar';
 import { claveCliente, error, json, LimitePeticiones, leerPeticionJson, sha256 } from './http';
 import { consultarListas, type EstadoListas } from './listas';
+import { esPopular } from './popularidad';
 import { consultarRdap } from './rdap';
 import { consultarVirusTotal, type EstadoVirusTotal } from './virustotal';
 
@@ -34,6 +35,8 @@ interface Informe {
   destino: string | null;
   /** Listas públicas de webs de engaño (Phishing.Database), consultadas dentro del servidor. */
   listas: EstadoListas;
+  /** Entre las 100.000 webs más visitadas (lista Tranco); null si no se sabe. */
+  popular: boolean | null;
   virustotal: EstadoVirusTotal;
   virustotalMotores?: number;
 }
@@ -87,11 +90,12 @@ export async function comprobar(
   // servicio, no la de la web: daría una falsa sensación de antigüedad. No se consulta.
   const esHostingGratuito = dominio !== null && HOSTING_GRATUITO.has(dominio) && revisar.hostname !== dominio;
   const direcciones = destino ? [enlace.href, destino] : [enlace.href];
-  const [safeBrowsing, urlhaus, dominioCreado, listas] = await Promise.all([
+  const [safeBrowsing, urlhaus, dominioCreado, listas, popular] = await Promise.all([
     consultarSafeBrowsing(direcciones, env.SAFE_BROWSING_API_KEY, fetcher),
     consultarUrlhausVarias(direcciones, env.URLHAUS_AUTH_KEY, fetcher),
     dominio && !esHostingGratuito && !esAcortador(revisar) ? consultarRdap(dominio) : Promise.resolve(null),
     consultarListas(env.ASSETS, revisar.hostname),
+    esHostingGratuito ? Promise.resolve(null) : esPopular(env.ASSETS, revisar.hostname),
   ]);
 
   // Segunda opinión de VirusTotal solo en los casos dudosos: si nada lo ha marcado ya
@@ -109,6 +113,7 @@ export async function comprobar(
     dominioCreado,
     destino,
     listas,
+    popular,
     virustotal: vt.estado,
     ...(vt.motores !== undefined ? { virustotalMotores: vt.motores } : {}),
   };
