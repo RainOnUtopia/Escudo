@@ -9,3 +9,6 @@ dev-dist/
 .DS_Store
 coverage/
 propuesta-guias.md
+vigilancia.md
+test-results/
+playwright-report/

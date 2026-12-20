@@ -2,10 +2,39 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+import { readFileSync, writeFileSync } from 'node:fs';
+import type { Plugin } from 'vite';
+
+/**
+ * Estadísticas sin cookies (Cloudflare Web Analytics), solo si se define
+ * VITE_CF_ANALYTICS_TOKEN al compilar (el código es público, no es un secreto).
+ * Sin él no se añade nada y la política de seguridad no permite scripts externos.
+ */
+function analiticas(): Plugin {
+  const token = process.env.VITE_CF_ANALYTICS_TOKEN ?? '';
+  const activo = /^[a-f0-9]{32}$/.test(token);
+  return {
+    name: 'defensa-analiticas',
+    transformIndexHtml(html) {
+      if (!activo) return html;
+      const etiqueta = `<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"${token}","spa":true}'></script>`;
+      return html.replace('</body>', `${etiqueta}\n</body>`);
+    },
+    closeBundle() {
+      if (!activo) return;
+      const ruta = 'dist/_headers';
+      const cabeceras = readFileSync(ruta, 'utf8')
+        .replace("script-src 'self'", "script-src 'self' https://static.cloudflareinsights.com")
+        .replace("connect-src 'self'", "connect-src 'self' https://cloudflareinsights.com");
+      writeFileSync(ruta, cabeceras);
+    },
+  };
+}
 
 export default defineConfig({
   plugins: [
     react(),
+    analiticas(),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],

@@ -23,6 +23,8 @@ interface Regla {
   detalle: string;
   /** Todas las condiciones deben cumplirse (sobre el texto en minúsculas y sin tildes). */
   condiciones: RegExp[];
+  /** Si esto aparece, la regla no se aplica (evita falsos avisos conocidos). */
+  excepto?: RegExp;
 }
 
 const REGLAS: Regla[] = [
@@ -42,7 +44,18 @@ const REGLAS: Regla[] = [
     titulo: 'Te pide un código o una contraseña',
     detalle: 'Nadie de confianza te pedirá un código que te llega por SMS. Con él pueden entrar en tu banco o tu WhatsApp.',
     condiciones: [
-      /\b((re)?envia(r|rme|me|nos)?|manda(r|rme|me)?|dime|dinos|decirme|pasa(r|rme|me)|facilita(r|rnos|nos)?|indica(r|rnos|nos)?|introduc(e|ir)|confirma(r)?|compart(e|ir)|escrib(e|ir)|digues|envia'm|passa'm)\b[^.!?\n]{0,60}\b(codigo|codi|clave|pin|contrasena|contrasenya|password|sms que te|numero que te)\b/,
+      /\b((re)?envia(r|rme|me|nos)?|(re)?envienos|manda(r|rme|me)?|mandenos|dime|dinos|digame|diganos|decirme|pasa(r|rme|me)|facilita(r|rnos|nos)?|faciliteme|facilitenos|indica(r|rnos|nos)?|indiquenos|proporcione(nos)?|comuniquenos|introduc(e|ir)|confirma(r)?|compart(e|ir)|escrib(e|ir)|digues|envia'm|passa'm)\b[^.!?\n]{0,60}\b(codigo|codi|clave|pin|contrasena|contrasenya|password|sms que te|numero que te)\b/,
+    ],
+  },
+  {
+    // «Te he enviado un código por error, ¿me lo reenvías?»: el robo de cuentas de WhatsApp.
+    id: 'pide-codigo',
+    gravedad: 'alta',
+    titulo: 'Te pide un código o una contraseña',
+    detalle: 'Nadie de confianza te pedirá un código que te llega por SMS. Con él pueden entrar en tu banco o tu WhatsApp.',
+    condiciones: [
+      /\b(codigo|codi|clave|pin)\b/,
+      /(por error|\bme lo (reenvias|envias|pasas|mandas|dices|puedes)|reenviamelo|pasamelo|mandamelo|dimelo|envia'?m-?lo)/,
     ],
   },
   {
@@ -51,7 +64,7 @@ const REGLAS: Regla[] = [
     titulo: 'Pide los datos de tu tarjeta o tu banco',
     detalle: 'Los bancos y organismos nunca piden por mensaje el número de la tarjeta, el CVV ni las claves.',
     condiciones: [
-      /\b(numero de (la |tu )?tarjeta|datos (de (la |tu )?tarjeta|bancarios)|cvv|cvc|codigo de seguridad de|fecha de caducidad|dades bancaries|numero de (la |tu )?targeta|clave(s)? de acceso|firma digital|coordenadas)\b/,
+      /\b(numero de (la |tu |su )?tarjeta|datos (de (la |tu |su )?tarjeta|bancarios)|cvv|cvc|codigo de seguridad de|fecha de caducidad|dades bancaries|numero de (la |tu )?targeta|clave(s)? de acceso|firma digital|coordenadas|(introduzca|introduce|introducir|confirme|confirma|actualice|actualiza|verifique|verifica) (los datos de )?(su|tu) tarjeta)\b/,
     ],
   },
   {
@@ -86,6 +99,8 @@ const REGLAS: Regla[] = [
     gravedad: 'media',
     titulo: 'Te pide dinero',
     detalle: 'Si alguien te pide un Bizum o una transferencia por mensaje, confírmalo antes llamando tú a esa persona.',
+    // «Has recibido 15 € de Ana» es un aviso de cobro, no una petición.
+    excepto: /\b(has recibido|te han (enviado|pagado)|te ha (enviado|pagado)) \d/,
     condiciones: [
       /\b(bizum|transferencia|ingresa|ingresar|ingreso|presta|prestame|dejame dinero|envia(me)? dinero|necesito dinero|necesito que me (pagues|hagas)|haz(me)? (un|el) pago|fes(-me)? un bizum)\b/,
     ],
@@ -133,6 +148,8 @@ const REGLAS: Regla[] = [
     gravedad: 'media',
     titulo: 'Te mete prisa',
     detalle: 'Las empresas serias dan tiempo. Las prisas son para que no lo consultes con nadie.',
+    // Los códigos de un solo uso caducan en minutos: no es una prisa sospechosa.
+    excepto: /\b(codigo|clave)\b[^.]{0,40}\bes:? \d{4,8}\b/,
     condiciones: [
       /\b(urgente|urgent|inmediatamente|de inmediato|cuanto antes|hoy mismo|ultimo aviso|ultima oportunidad|en las proximas \d+ ?h|en \d+ ?(h|horas|minutos)|antes de las \d|\d+ ?h para|caduca|expira|ara mateix|avui mateix)\b/,
     ],
@@ -143,7 +160,7 @@ const REGLAS: Regla[] = [
     titulo: 'Ofrece un trabajo demasiado fácil',
     detalle: 'Las ofertas que pagan mucho por dar «me gusta» o por trabajar desde el móvil suelen acabar pidiéndote dinero.',
     condiciones: [
-      /\b(trabajo|empleo|oferta laboral|reclutador|recruiter|feina)\b/,
+      /\b(trabajo|empleo|oferta laboral|reclutador|recruiter|feina|buscamos personal|se busca personal|buscamos colaboradores|personal para)\b/,
       /\b(desde casa|desde el movil|al dia|por dia|diarios|me gusta|likes|resenas|sin experiencia|\d+ ?€ ?(al|por) dia)\b/,
     ],
   },
@@ -163,9 +180,15 @@ export function analizarMensaje(texto: string): AnalisisMensaje {
   const extra = [...senalesTelefono(texto, normalizado), ...senalesIban(texto)];
   if (palabras.length < 3) return { veredicto: calcularVeredicto(extra, false), senales: extra };
 
-  const senales: Senal[] = REGLAS.filter((regla) => regla.condiciones.every((c) => c.test(normalizado))).map(
+  const senales: Senal[] = REGLAS.filter((regla) => regla.condiciones.every((c) => c.test(normalizado)) && !regla.excepto?.test(normalizado)).map(
     ({ id, gravedad, titulo, detalle }) => ({ id: `mensaje-${id}`, gravedad, titulo, detalle }),
   );
+  // Dos reglas pueden dar la misma señal: se deja una.
+  const vistas = new Set<string>();
+  for (let i = senales.length - 1; i >= 0; i--) {
+    if (vistas.has(senales[i]!.id)) senales.splice(i, 1);
+    else vistas.add(senales[i]!.id);
+  }
   senales.push(...extra);
   senales.sort((a, b) => PESO[a.gravedad] - PESO[b.gravedad]);
 

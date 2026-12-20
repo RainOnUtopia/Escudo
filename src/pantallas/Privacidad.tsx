@@ -45,6 +45,12 @@ export function Privacidad({ ir }: { ir: Navegar }) {
         <ul className="lista-datos">
           <li>No guardamos qué compruebas ni quién eres.</li>
           <li>No usamos cookies ni herramientas de seguimiento.</li>
+          {import.meta.env.VITE_CF_ANALYTICS_TOKEN && (
+            <li>
+              Contamos las visitas de forma anónima con Cloudflare Web Analytics, que no usa cookies ni guarda datos en tu
+              móvil: solo sabemos cuántas personas usan la app y qué pantallas visitan.
+            </li>
+          )}
           <li>No vendemos ni compartimos datos.</li>
         </ul>
       </section>

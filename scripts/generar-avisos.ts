@@ -100,7 +100,7 @@ async function descargar(): Promise<string | null> {
 /** Si INCIBE no responde, se reutilizan los avisos ya publicados (validados de nuevo). */
 async function avisosPublicados(): Promise<Aviso[]> {
   try {
-    const r = await fetch(`${process.env.URL_PRODUCCION ?? 'https://escudo.marlenecela94.workers.dev'}/avisos.json`, {
+    const r = await fetch(`${process.env.URL_PRODUCCION || 'https://escudo.marlenecela94.workers.dev'}/avisos.json`, {
       signal: AbortSignal.timeout(15_000),
     });
     if (!r.ok || !(r.headers.get('Content-Type') ?? '').includes('json')) return [];
