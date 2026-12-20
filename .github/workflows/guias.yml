@@ -1,0 +1,54 @@
+# Cada semana actualiza la guía de estafas a partir de los avisos de INCIBE, sin intervención:
+#   1. La IA (GitHub Models, gratis con el token de Actions) redacta guías para los
+#      tipos de estafa nuevos o amplía las palabras clave de las existentes.
+#   2. Una segunda consulta a la IA revisa cada guía nueva y rechaza las dudosas.
+#   3. Reglas fijas validan los textos (sin enlaces ni teléfonos salvo el 017).
+#   4. Si pasan la comprobación de tipos y las pruebas, se publica en «main» y
+#      Cloudflare lo despliega solo.
+name: Actualizar guía de estafas
+
+on:
+  schedule:
+    - cron: '17 7 * * 1' # Lunes a las 7:17 (UTC)
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+  models: read
+
+concurrency:
+  group: actualizar-guias
+  cancel-in-progress: false
+
+jobs:
+  actualizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: npm
+
+      - run: npm ci
+
+      - name: Redactar y revisar guías
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node --experimental-strip-types --no-warnings scripts/proponer-guias.ts
+
+      - name: Comprobar y publicar
+        if: hashFiles('propuesta-guias.md') != ''
+        run: |
+          cat propuesta-guias.md >> "$GITHUB_STEP_SUMMARY"
+          npm run typecheck
+          npm test
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/lib/avisos/guias.json src/lib/avisos/avisos-revisados.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Guía de estafas: actualización automática semanal" -m "$(head -c 3000 propuesta-guias.md)"
+          git pull --rebase origin main
+          git push origin HEAD:main

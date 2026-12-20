@@ -11,6 +11,7 @@
     "skipLibCheck": true,
     "noEmit": true,
     "isolatedModules": true,
+    "resolveJsonModule": true,
     "allowImportingTsExtensions": true
   },
   "include": ["worker", "scripts", "src/lib/compras/tipos.ts", "src/lib/enlaces/listas.ts", "tests/worker"]

@@ -1,9 +1,15 @@
 /** Avisos recientes de INCIBE, generados al compilar (dist/avisos.json). */
+import { GUIAS } from './guias';
+
 export interface Aviso {
   titulo: string;
   fecha: string;
   enlace: string;
+  /** Guía que explica esta estafa, o null si todavía no hay una. */
+  guia: string | null;
 }
+
+const IDS = new Set(GUIAS.map((g) => g.id));
 
 /** Descarga los avisos. Si no hay conexión o el archivo no es válido, devuelve una lista vacía. */
 export async function consultarAvisos(tiempoMaximoMs = 6000): Promise<Aviso[]> {
@@ -29,7 +35,8 @@ export function validarAvisos(datos: unknown): Aviso[] {
         (a as Aviso).enlace.startsWith('https://www.incibe.es/') &&
         Number.isFinite(Date.parse((a as Aviso).fecha)),
     )
-    .slice(0, 12);
+    .map((a) => ({ ...a, guia: typeof a.guia === 'string' && IDS.has(a.guia) ? a.guia : null }))
+    .slice(0, 30);
 }
 
 const DIA_MS = 24 * 60 * 60 * 1000;
@@ -44,6 +51,13 @@ export function fechaRelativa(fecha: string, ahora: Date = new Date()): string {
 }
 
 /** Un aviso de las dos últimas semanas se marca como reciente. */
-export function esReciente(fecha: string, ahora: Date = new Date()): boolean {
-  return ahora.getTime() - Date.parse(fecha) < 14 * DIA_MS;
+export function esReciente(fecha: string, ahora: Date = new Date(), dias = 14): boolean {
+  return ahora.getTime() - Date.parse(fecha) < dias * DIA_MS;
+}
+
+/** Consejo general para un aviso que todavía no tiene guía propia. */
+export function consejoGeneral(titulo: string): string {
+  return /vulnerab|actualiz|parche|fallo de seguridad/i.test(titulo)
+    ? 'Qué hacer: actualiza el móvil, el ordenador y las apps en cuanto puedas.'
+    : 'Qué hacer: no pulses enlaces ni des códigos, contraseñas o datos de tu tarjeta. Ante la duda, llama gratis al 017.';
 }
