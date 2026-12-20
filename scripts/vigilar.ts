@@ -13,7 +13,7 @@
  */
 import { writeFileSync } from 'node:fs';
 
-const WEB = (process.env.URL_PRODUCCION ?? 'https://escudo.marlenecela94.workers.dev').replace(/\/$/, '');
+const WEB = (process.env.URL_PRODUCCION || 'https://escudo.marlenecela94.workers.dev').replace(/\/$/, '');
 const DIA_MS = 24 * 60 * 60 * 1000;
 
 export interface Comprobacion {

@@ -29,6 +29,9 @@ jobs:
       - name: Comprobar la web
         id: web
         continue-on-error: true
+        env:
+          # Con dominio propio: crea la variable URL_PRODUCCION en Settings → Secrets and variables → Actions → Variables.
+          URL_PRODUCCION: ${{ vars.URL_PRODUCCION }}
         run: node --experimental-strip-types --no-warnings scripts/vigilar.ts
 
       - name: Comprobar la actualización semanal de la guía
