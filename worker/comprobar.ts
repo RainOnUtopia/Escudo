@@ -11,11 +11,16 @@ import { parse } from 'tldts';
 import { HOSTING_GRATUITO } from '../src/lib/enlaces/listas';
 import { desacortar, esAcortador } from './desacortar';
 import { claveCliente, error, json, LimitePeticiones, leerPeticionJson, sha256 } from './http';
+import { consultarListas, type EstadoListas } from './listas';
 import { consultarRdap } from './rdap';
+import { consultarVirusTotal, type EstadoVirusTotal } from './virustotal';
 
 export interface EnvComprobar {
   SAFE_BROWSING_API_KEY?: string;
   URLHAUS_AUTH_KEY?: string;
+  VIRUSTOTAL_API_KEY?: string;
+  /** Archivos de la app: incluyen las listas de webs de engaño (dist/listas). */
+  ASSETS?: { fetch(input: Request | string): Promise<Response> };
 }
 
 type EstadoSafeBrowsing = 'peligroso' | 'limpio' | 'no_configurado' | 'error';
@@ -27,7 +32,13 @@ interface Informe {
   dominioCreado: string | null;
   /** Si el enlace era acortado: adónde lleva de verdad. */
   destino: string | null;
+  /** Listas públicas de webs de engaño (Phishing.Database), consultadas dentro del servidor. */
+  listas: EstadoListas;
+  virustotal: EstadoVirusTotal;
+  virustotalMotores?: number;
 }
+
+const ANIOS_SIN_SEGUNDA_OPINION = 5;
 
 const TAMANO_MAXIMO = 4096;
 const TIEMPO_MAXIMO_MS = 4000;
@@ -74,13 +85,31 @@ export async function comprobar(
   // servicio, no la de la web: daría una falsa sensación de antigüedad. No se consulta.
   const esHostingGratuito = dominio !== null && HOSTING_GRATUITO.has(dominio) && revisar.hostname !== dominio;
   const direcciones = destino ? [enlace.href, destino] : [enlace.href];
-  const [safeBrowsing, urlhaus, dominioCreado] = await Promise.all([
+  const [safeBrowsing, urlhaus, dominioCreado, listas] = await Promise.all([
     consultarSafeBrowsing(direcciones, env.SAFE_BROWSING_API_KEY, fetcher),
     consultarUrlhausVarias(direcciones, env.URLHAUS_AUTH_KEY, fetcher),
     dominio && !esHostingGratuito && !esAcortador(revisar) ? consultarRdap(dominio) : Promise.resolve(null),
+    consultarListas(env.ASSETS, revisar.hostname),
   ]);
 
-  const informe: Informe = { safeBrowsing, urlhaus, dominioCreado, destino };
+  // Segunda opinión de VirusTotal solo en los casos dudosos: si nada lo ha marcado ya
+  // y la web no es antigua. Así la cuota gratuita (pequeña) rinde más.
+  const yaMarcada = safeBrowsing === 'peligroso' || urlhaus === 'malware' || listas === 'listada';
+  const anios = dominioCreado ? (Date.now() - Date.parse(dominioCreado)) / (365.25 * 24 * 3600 * 1000) : 0;
+  const vt =
+    yaMarcada || anios >= ANIOS_SIN_SEGUNDA_OPINION
+      ? { estado: env.VIRUSTOTAL_API_KEY ? ('no_consultado' as const) : ('no_configurado' as const) }
+      : await consultarVirusTotal(revisar.hostname, env.VIRUSTOTAL_API_KEY, fetcher);
+
+  const informe: Informe = {
+    safeBrowsing,
+    urlhaus,
+    dominioCreado,
+    destino,
+    listas,
+    virustotal: vt.estado,
+    ...(vt.motores !== undefined ? { virustotalMotores: vt.motores } : {}),
+  };
   const huboErrores = safeBrowsing === 'error' || urlhaus === 'error';
   if (!huboErrores && cache) {
     ctx.waitUntil(

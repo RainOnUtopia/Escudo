@@ -15,7 +15,21 @@ Kit de ciberseguridad **gratuito** para que cualquier persona, sin conocimientos
 El comprobador combina dos capas:
 
 1. **Reglas en el móvil** (`src/lib/enlaces/` y `src/lib/mensajes/`): suplantación de marcas y bancos españoles, imitaciones con letras cambiadas, letras de otros alfabetos (sin confundirlas con la ñ o las tildes), webs gratuitas y formularios, descargas de apps… y en el texto del mensaje: «Hola mamá», peticiones de códigos o datos de tarjeta, prisas, amenazas, premios, paquetes retenidos, multas, inversiones milagro.
-2. **Consulta al servidor** (`worker/comprobar.ts`): Google Safe Browsing, URLhaus, la fecha de alta del dominio (RDAP) y, si el enlace está acortado, adónde lleva de verdad. Si no hay conexión, la app sigue funcionando con la primera capa.
+2. **Consulta al servidor** (`worker/comprobar.ts`): Google Safe Browsing, URLhaus, la fecha de alta del dominio (RDAP), la lista pública de webs de engaño [Phishing.Database](https://github.com/Phishing-Database/Phishing.Database) (guardada dentro del propio servidor) y, en los casos dudosos, una segunda opinión de VirusTotal (solo el nombre de la web). Si el enlace está acortado, también averigua adónde lleva.
+
+### Fuentes y por qué
+
+| Fuente | Qué aporta | Privacidad |
+| --- | --- | --- |
+| Google Safe Browsing | Webs de engaño y malware detectadas por Google | Se envía el enlace |
+| URLhaus (abuse.ch) | Enlaces que reparten virus | Se envía el enlace |
+| Phishing.Database (MIT) | ~385.000 webs de engaño activas | Nada sale del servidor: la lista va dentro de la app |
+| VirusTotal (API pública, no comercial) | Opinión de decenas de antivirus | Solo el nombre de la web, nunca el enlace; nunca se pide un análisis nuevo |
+| RDAP | Antigüedad de la web | Solo el dominio |
+
+No se usan OpenPhish (sus condiciones no permiten usar su lista para detección sin permiso escrito), PhishTank (no admite registros nuevos) ni urlscan.io (sus análisis pueden ser públicos).
+
+Para no acusar a webs legítimas, de la lista se quitan las plataformas grandes (Google, Microsoft, SharePoint…), las webs oficiales y las administraciones. Una web antigua que aparece en la lista se marca con un aviso prudente («puede ser una web real que alguien atacó»), no como estafa. Si no hay conexión, la app sigue funcionando con la primera capa.
 
 ## Privacidad
 
@@ -26,6 +40,16 @@ El comprobador combina dos capas:
 - La app incluye una pantalla «Tu privacidad» que lo explica en lenguaje sencillo.
 
 Más detalle en el [modelo de amenazas](docs/modelo-de-amenazas.md).
+
+## Mantener las listas al día
+
+Las listas se descargan al compilar (`npm run listas`). Para renovarlas dos veces al día:
+
+1. En Cloudflare: Worker **escudo** → **Configuración** → **Compilaciones** → **Deploy Hooks** → crea uno para la rama `main` y copia la dirección.
+2. En **Configuración** → **Variables y secretos** (el apartado principal, no el de Compilaciones), añade el secreto `DEPLOY_HOOK_URL` con esa dirección.
+3. La tarea programada del Worker (`triggers` en `wrangler.jsonc`) llamará a esa dirección a las 5:23 y a las 17:23 (hora UTC). Compruébalo en `/api/estado`: `actualizacionListas` debe ser `true`.
+
+Para activar VirusTotal, crea una cuenta gratuita en virustotal.com, copia tu clave de API y añádela como secreto `VIRUSTOTAL_API_KEY` en el mismo apartado.
 
 ## Probarlo en tu ordenador
 
