@@ -1,4 +1,4 @@
-import { IconoCirculoAlerta, IconoEscudo, IconoLupa } from '../componentes/Iconos';
+import { IconoAprender, IconoCirculoAlerta, IconoEscudo, IconoLupa } from '../componentes/Iconos';
 import type { Navegar } from '../navegacion';
 
 interface Props {
@@ -35,6 +35,14 @@ export function Inicio({ ir, letraGrande, cambiarLetra }: Props) {
         <IconoLupa tamano={40} color="#fff" />
         <strong>Comprobar algo</strong>
         <span>Un SMS, un WhatsApp, un correo o el enlace de una compra</span>
+      </button>
+
+      <button className="accion-secundaria" onClick={() => ir('avisos')}>
+        <IconoAprender tamano={32} color="var(--azul)" />
+        <span>
+          <strong>Estafas que circulan</strong>
+          <span>Avisos recientes y cómo reconocer los engaños</span>
+        </span>
       </button>
 
       <button className="boton boton-peligro empujar-abajo" onClick={() => ir('estafado')}>
