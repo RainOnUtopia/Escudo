@@ -41,7 +41,9 @@ interface Informe {
 const ANIOS_SIN_SEGUNDA_OPINION = 5;
 
 const TAMANO_MAXIMO = 4096;
-const TIEMPO_MAXIMO_MS = 4000;
+// Tiempos pensados para que la respuesta llegue en menos de 9 s en el peor caso:
+// acortador 2,5 s + listas y RDAP 3,5 s + VirusTotal 2,5 s.
+const TIEMPO_MAXIMO_MS = 3000;
 // Google no permite tratar una web como peligrosa con datos de más de 30 minutos.
 const CACHE_SEGUNDOS = 30 * 60;
 // 30 comprobaciones por minuto y persona: de sobra para un uso normal.

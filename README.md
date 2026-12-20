@@ -44,7 +44,7 @@ Para no acusar a webs legítimas, de la lista se quitan las plataformas grandes 
 - Sin cuentas, sin anuncios, sin rastreadores. La tipografía se sirve desde la propia app.
 - La app incluye una pantalla «Tu privacidad» que lo explica en lenguaje sencillo.
 
-Más detalle en el [modelo de amenazas](docs/modelo-de-amenazas.md).
+Más detalle en el [modelo de amenazas](docs/modelo-de-amenazas.md) y en las auditorías de [diciembre de 2026](docs/auditoria-2026-12.md) y de [seguridad y fiabilidad](docs/auditoria-seguridad-2026-12.md).
 
 ## Mantener las listas al día
 

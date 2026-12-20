@@ -28,19 +28,25 @@ export async function servidorRdap(terminacion: string, pedir: typeof fetch = fe
   return base ? (base.endsWith('/') ? base : `${base}/`) : null;
 }
 
-/** Fecha de alta del dominio (ISO) o null si no se puede saber. */
-export async function consultarRdap(dominio: string, pedir: typeof fetch = fetch, tiempoMs = 4000): Promise<string | null> {
+/**
+ * Fecha de alta del dominio (ISO) o null si no se puede saber.
+ * `tiempoMs` es el tiempo TOTAL para todos los intentos: la persona está esperando.
+ */
+export async function consultarRdap(dominio: string, pedir: typeof fetch = fetch, tiempoMs = 3500): Promise<string | null> {
+  const fin = Date.now() + tiempoMs;
+  const restante = () => fin - Date.now();
   const terminacion = dominio.split('.').pop()?.toLowerCase() ?? '';
-  const oficial = await servidorRdap(terminacion, pedir, tiempoMs);
+  const oficial = await servidorRdap(terminacion, pedir, Math.min(1500, tiempoMs));
   const candidatos = [oficial ? `${oficial}domain/${encodeURIComponent(dominio)}` : null, `https://rdap.org/domain/${encodeURIComponent(dominio)}`]
     .filter((u): u is string => u !== null);
 
   for (const url of candidatos) {
+    if (restante() < 300) break;
     try {
       const r = await pedir(url, {
         headers: { Accept: 'application/rdap+json, application/json' },
         redirect: 'follow',
-        signal: AbortSignal.timeout(tiempoMs),
+        signal: AbortSignal.timeout(restante()),
       });
       if (!r.ok) continue;
       const datos = (await r.json()) as { events?: { eventAction?: string; eventDate?: string }[] };

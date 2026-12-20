@@ -22,17 +22,21 @@ export async function desacortar(
   opciones: { tiempoMs?: number; fetcher?: typeof fetch } = {},
 ): Promise<string | null> {
   const pedir = opciones.fetcher ?? fetch;
+  // Tiempo TOTAL para todos los saltos: la persona está esperando el resultado.
+  const fin = Date.now() + (opciones.tiempoMs ?? 2500);
   let actual = inicial;
 
   for (let salto = 0; salto < MAX_SALTOS; salto++) {
     if (!esDireccionPublica(actual) || !esAcortador(actual)) return null;
+    const restante = fin - Date.now();
+    if (restante < 200) return null;
     let respuesta: Response;
     try {
       respuesta = await pedir(actual.href, {
         method: 'HEAD',
         redirect: 'manual',
         headers: { 'User-Agent': 'DefensaBot/0.2 (+https://github.com/RainOnUtopia/Escudo)' },
-        signal: AbortSignal.timeout(opciones.tiempoMs ?? 4000),
+        signal: AbortSignal.timeout(restante),
       });
     } catch {
       return null;
