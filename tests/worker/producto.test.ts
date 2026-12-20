@@ -10,6 +10,7 @@ import {
   numero,
 } from '../../worker/pagina';
 import { analizarProducto } from '../../worker/producto';
+import { consultarRdap, olvidarListaRdap } from '../../worker/rdap';
 import type { InformeProducto } from '../../src/lib/compras/tipos';
 
 const JOOM =
@@ -279,5 +280,36 @@ describe('POST /api/producto', () => {
   it('rechaza enlaces mal formados', async () => {
     const r = await analizarProducto(pedir({ enlace: 'no es un enlace' }), {}, ctx);
     expect(r.status).toBe(400);
+  });
+});
+
+describe('consultarRdap', () => {
+  const LISTA = { services: [[['com', 'net'], ['https://rdap.verisign.com/com/v1/']], [['shop'], ['https://rdap.gmoregistry.net/rdap']]] };
+  const RESPUESTA = { events: [{ eventAction: 'registration', eventDate: '1999-03-01T05:00:00Z' }] };
+
+  it('consulta directamente al registro oficial de la terminación', async () => {
+    olvidarListaRdap();
+    const fetcher = vi.fn(async (url: string) =>
+      url.includes('iana.org') ? Response.json(LISTA) : Response.json(RESPUESTA),
+    );
+    expect(await consultarRdap('renfe.com', fetcher as unknown as typeof fetch)).toBe('1999-03-01T05:00:00.000Z');
+    expect(String(fetcher.mock.calls[1]![0])).toBe('https://rdap.verisign.com/com/v1/domain/renfe.com');
+  });
+
+  it('prueba rdap.org si el registro oficial falla', async () => {
+    olvidarListaRdap();
+    const fetcher = vi.fn(async (url: string) => {
+      if (url.includes('iana.org')) return Response.json(LISTA);
+      if (url.includes('verisign')) throw new Error('caído');
+      return Response.json(RESPUESTA);
+    });
+    expect(await consultarRdap('renfe.com', fetcher as unknown as typeof fetch)).not.toBeNull();
+    expect(String(fetcher.mock.calls.at(-1)![0])).toBe('https://rdap.org/domain/renfe.com');
+  });
+
+  it('devuelve null si no hay datos (por ejemplo, terminaciones sin RDAP)', async () => {
+    olvidarListaRdap();
+    const fetcher = vi.fn(async (url: string) => (url.includes('iana.org') ? Response.json(LISTA) : new Response('', { status: 404 })));
+    expect(await consultarRdap('correos.es', fetcher as unknown as typeof fetch)).toBeNull();
   });
 });

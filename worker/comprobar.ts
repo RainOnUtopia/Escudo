@@ -8,6 +8,7 @@
  *   - Las claves de API viven en secretos de Cloudflare, nunca en el navegador.
  */
 import { parse } from 'tldts';
+import { consultarRdap } from './rdap';
 
 export interface EnvComprobar {
   SAFE_BROWSING_API_KEY?: string;
@@ -118,23 +119,6 @@ async function consultarUrlhaus(url: string, clave?: string): Promise<EstadoUrlh
     return 'error';
   } catch {
     return 'error';
-  }
-}
-
-/** Fecha de alta del dominio. rdap.org redirige al registro que corresponda. */
-async function consultarRdap(dominio: string): Promise<string | null> {
-  try {
-    const r = await fetch(`https://rdap.org/domain/${encodeURIComponent(dominio)}`, {
-      headers: { Accept: 'application/rdap+json' },
-      redirect: 'follow',
-      signal: AbortSignal.timeout(TIEMPO_MAXIMO_MS),
-    });
-    if (!r.ok) return null;
-    const datos = await r.json<{ events?: { eventAction?: string; eventDate?: string }[] }>();
-    const alta = datos.events?.find((e) => e.eventAction === 'registration')?.eventDate;
-    return alta && !Number.isNaN(Date.parse(alta)) ? new Date(alta).toISOString() : null;
-  } catch {
-    return null;
   }
 }
 

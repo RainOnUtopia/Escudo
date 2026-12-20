@@ -29,6 +29,18 @@ export default {
       return analizarProducto(request, env, ctx);
     }
 
+    // Diagnóstico: dice si las claves y la IA están configuradas, sin mostrar ninguna clave.
+    if (pathname === '/api/estado' && request.method === 'GET') {
+      return json(
+        {
+          safeBrowsing: Boolean(env.SAFE_BROWSING_API_KEY),
+          urlhaus: Boolean(env.URLHAUS_AUTH_KEY),
+          ia: Boolean(env.AI),
+        },
+        200,
+      );
+    }
+
     if (pathname.startsWith('/api/')) return json({ error: 'no encontrado' }, 404);
 
     return env.ASSETS.fetch(request);
