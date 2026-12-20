@@ -155,3 +155,56 @@ describe('distancia', () => {
     expect(distancia('amazon', 'amaz')).toBe(2);
   });
 });
+
+describe('mejoras de la auditoría (diciembre de 2026)', () => {
+  it('no avisa de webs legítimas con ñ o tildes', () => {
+    const r = analizarEnlace('https://www.xn--espaa-rta.es/')!;
+    expect(r.senales.map((s) => s.id)).not.toContain('alfabeto');
+    expect(r.senales.map((s) => s.id)).not.toContain('guiones');
+    expect(r.veredicto).toBe('verde');
+  });
+
+  it('sigue avisando de letras de otros alfabetos', () => {
+    // «аррӏе» con letras cirílicas
+    expect(ids('https://xn--80ak6aa92e.com')).toContain('alfabeto');
+  });
+
+  it('detecta imitaciones con tildes («corréos»)', () => {
+    const r = analizarEnlace('https://xn--corros-eva.es')!;
+    expect(r.veredicto).toBe('rojo');
+    expect(r.senales[0]!.titulo).toContain('Correos');
+  });
+
+  it.each([
+    ['https://ing-direct-acceso.com', 'ING'],
+    ['https://openbank-seguridad.com/acceso', 'Openbank'],
+    ['https://unicaja-seguridad.web.app', 'Unicaja'],
+    ['https://ibercaja.verificacion-cliente.com', 'Ibercaja'],
+    ['https://abanca-acceso.com', 'Abanca'],
+    ['https://kutxabank-online.net', 'Kutxabank'],
+  ])('reconoce la suplantación de bancos españoles: %s', (enlace, banco) => {
+    const r = analizarEnlace(enlace)!;
+    expect(r.veredicto).toBe('rojo');
+    expect(r.senales[0]!.titulo).toContain(banco);
+  });
+
+  it('detecta «openbnk» como imitación de Openbank', () => {
+    expect(ids('https://openbnk.es/acceso')).toContain('imitacion');
+  });
+
+  it('avisa de los formularios en línea', () => {
+    expect(analizarEnlace('https://forms.gle/abcd')!.veredicto).toBe('ambar');
+    expect(ids('https://docs.google.com/forms/d/e/1FAI/viewform')).toContain('formulario');
+    expect(ids('https://docs.google.com/document/d/1abc')).not.toContain('formulario');
+  });
+
+  it('marca las webs gratuitas como señal débil', () => {
+    expect(ids('https://mi-tienda.netlify.app')).toContain('web-gratuita');
+    expect(analizarEnlace('https://mi-tienda.netlify.app')!.veredicto).toBe('verde');
+    expect(analizarEnlace('https://bbva-clientes.netlify.app')!.veredicto).toBe('rojo');
+  });
+
+  it('entiende palabras sensibles en catalán', () => {
+    expect(ids('https://exemple-botiga.com/pagament')).toContain('palabras');
+  });
+});

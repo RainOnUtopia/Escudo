@@ -12,5 +12,5 @@
     "noEmit": true,
     "isolatedModules": true
   },
-  "include": ["worker", "src/lib/compras/tipos.ts", "tests/worker"]
+  "include": ["worker", "src/lib/compras/tipos.ts", "src/lib/enlaces/listas.ts", "tests/worker"]
 }

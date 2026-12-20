@@ -33,6 +33,18 @@ export const MARCAS: Marca[] = [
   },
   { nombre: 'CaixaBank', claves: ['caixabank', 'lacaixa'], oficiales: ['caixabank.es', 'caixabank.com'] },
   { nombre: 'Banco Sabadell', claves: ['sabadell'], oficiales: ['bancsabadell.com', 'sabadell.com'] },
+  { nombre: 'ING', claves: ['ing', 'ingdirect', 'ing-direct'], oficiales: ['ing.es', 'ing.com'] },
+  { nombre: 'Openbank', claves: ['openbank'], oficiales: ['openbank.es', 'openbank.com'] },
+  { nombre: 'Unicaja', claves: ['unicaja', 'unicajabanco'], oficiales: ['unicajabanco.es', 'unicaja.es'] },
+  { nombre: 'Ibercaja', claves: ['ibercaja'], oficiales: ['ibercaja.es', 'ibercaja.com'] },
+  { nombre: 'Abanca', claves: ['abanca'], oficiales: ['abanca.com', 'abanca.es'] },
+  { nombre: 'Kutxabank', claves: ['kutxabank'], oficiales: ['kutxabank.es', 'kutxabank.com'] },
+  { nombre: 'Bankinter', claves: ['bankinter'], oficiales: ['bankinter.com', 'bankinter.es'] },
+  { nombre: 'Cajamar', claves: ['cajamar'], oficiales: ['cajamar.es'] },
+  { nombre: 'Caja Rural', claves: ['ruralvia', 'cajarural'], oficiales: ['ruralvia.com', 'cajarural.com'] },
+  { nombre: 'Laboral Kutxa', claves: ['laboralkutxa'], oficiales: ['laboralkutxa.com'] },
+  { nombre: 'EVO Banco', claves: ['evobanco'], oficiales: ['evobanco.com'] },
+  { nombre: 'Revolut', claves: ['revolut'], oficiales: ['revolut.com'] },
   { nombre: 'Bizum', claves: ['bizum'], oficiales: ['bizum.es'] },
   { nombre: 'PayPal', claves: ['paypal'], oficiales: ['paypal.com', 'paypal.me'] },
   { nombre: 'Amazon', claves: ['amazon'], oficiales: ['amazon.es', 'amazon.com', 'amazon.de', 'amazon.fr', 'amazon.it', 'amazon.co.uk'] },
@@ -75,4 +87,20 @@ export const PALABRAS_SENSIBLES = [
   'login', 'signin', 'verif', 'confirm', 'actualiz', 'update', 'pago', 'pagar',
   'payment', 'factura', 'cuenta', 'account', 'seguridad', 'secure', 'banca',
   'wallet', 'desbloque', 'unlock', 'reembolso', 'refund', 'entrega', 'aduana',
+  // En catalán
+  'pagament', 'compte', 'seguretat', 'lliurament', 'reemborsament',
 ];
+
+/**
+ * Servicios donde cualquiera crea una web gratis en segundos. Son legítimos,
+ * pero las estafas los usan mucho porque no hace falta comprar un dominio.
+ */
+export const HOSTING_GRATUITO = new Set([
+  'pages.dev', 'workers.dev', 'netlify.app', 'vercel.app', 'github.io', 'web.app', 'firebaseapp.com',
+  'glitch.me', 'onrender.com', 'herokuapp.com', 'wixsite.com', 'weebly.com', 'blogspot.com',
+  '000webhostapp.com', 'ngrok-free.app', 'ngrok.io', 'repl.co', 'surge.sh', 'azurewebsites.net',
+  'appspot.com', 'r2.dev', 'square.site', 'webflow.io', 'framer.website', 'carrd.co', 'mystrikingly.com',
+]);
+
+/** Formularios en línea: sirven para encuestas, pero también para robar datos. */
+export const FORMULARIOS = ['forms.gle', 'docs.google.com/forms', 'forms.office.com', 'typeform.com', 'jotform.com', 'tally.so'];

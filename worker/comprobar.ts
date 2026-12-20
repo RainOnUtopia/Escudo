@@ -8,6 +8,7 @@
  *   - Las claves de API viven en secretos de Cloudflare, nunca en el navegador.
  */
 import { parse } from 'tldts';
+import { HOSTING_GRATUITO } from '../src/lib/enlaces/listas';
 import { consultarRdap } from './rdap';
 
 export interface EnvComprobar {
@@ -57,10 +58,13 @@ export async function comprobar(request: Request, env: EnvComprobar, ctx: Execut
   if (guardado) return responder(await guardado.json<Informe>());
 
   const dominio = parse(enlace.hostname).domain;
+  // En servicios de webs gratuitas (netlify.app, pages.dev…) la fecha de alta sería la del
+  // servicio, no la de la web: daría una falsa sensación de antigüedad. No se consulta.
+  const esHostingGratuito = dominio !== null && HOSTING_GRATUITO.has(dominio) && enlace.hostname !== dominio;
   const [safeBrowsing, urlhaus, dominioCreado] = await Promise.all([
     consultarSafeBrowsing(enlace.href, env.SAFE_BROWSING_API_KEY),
     consultarUrlhaus(enlace.href, env.URLHAUS_AUTH_KEY),
-    dominio ? consultarRdap(dominio) : Promise.resolve(null),
+    dominio && !esHostingGratuito ? consultarRdap(dominio) : Promise.resolve(null),
   ]);
 
   const informe: Informe = { safeBrowsing, urlhaus, dominioCreado };
