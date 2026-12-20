@@ -81,7 +81,7 @@ export async function consultarVirusTotal(
   try {
     const r = await fetcher(`https://www.virustotal.com/api/v3/domains/${encodeURIComponent(nombre)}`, {
       headers: { 'x-apikey': clave, Accept: 'application/json' },
-      signal: AbortSignal.timeout(3000),
+      signal: AbortSignal.timeout(2500),
     });
     if (r.status === 429) {
       pausaHasta = ahora + 60_000; // Cuota agotada: se deja descansar un minuto.

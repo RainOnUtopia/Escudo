@@ -97,10 +97,38 @@ async function descargar(): Promise<string | null> {
   }
 }
 
+/** Si INCIBE no responde, se reutilizan los avisos ya publicados (validados de nuevo). */
+async function avisosPublicados(): Promise<Aviso[]> {
+  try {
+    const r = await fetch(`${process.env.URL_PRODUCCION ?? 'https://escudo.marlenecela94.workers.dev'}/avisos.json`, {
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!r.ok || !(r.headers.get('Content-Type') ?? '').includes('json')) return [];
+    const datos = (await r.json()) as { avisos?: unknown };
+    if (!Array.isArray(datos.avisos)) return [];
+    return datos.avisos
+      .filter(
+        (a): a is Aviso =>
+          typeof a?.titulo === 'string' &&
+          typeof a?.enlace === 'string' &&
+          a.enlace.startsWith('https://www.incibe.es/') &&
+          Number.isFinite(Date.parse(a?.fecha)),
+      )
+      .map((a) => ({ titulo: a.titulo.slice(0, 200), fecha: a.fecha, enlace: a.enlace, guia: clasificarAviso(a.titulo) }))
+      .slice(0, MAXIMO);
+  } catch {
+    return [];
+  }
+}
+
 async function principal(): Promise<void> {
   const xml = await descargar();
   // La descripción no se publica: solo título, fecha, enlace y guía.
-  const avisos: Aviso[] = (xml ? leerRss(xml) : []).map(({ titulo, fecha, enlace, guia }) => ({ titulo, fecha, enlace, guia }));
+  let avisos: Aviso[] = (xml ? leerRss(xml) : []).map(({ titulo, fecha, enlace, guia }) => ({ titulo, fecha, enlace, guia }));
+  if (avisos.length === 0 && !process.argv[2]) {
+    avisos = await avisosPublicados();
+    if (avisos.length > 0) console.warn(`[avisos] Se reutilizan ${avisos.length} avisos ya publicados.`);
+  }
   mkdirSync('dist', { recursive: true });
   writeFileSync(
     join('dist', 'avisos.json'),

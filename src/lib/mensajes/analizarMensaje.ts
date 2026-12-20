@@ -149,11 +149,15 @@ const REGLAS: Regla[] = [
 ];
 
 /** Analiza el texto de un mensaje. Si no hay texto que analizar, no da señales. */
+/** Tamaño máximo que se analiza: un mensaje real cabe de sobra y así el tiempo está acotado. */
+export const MAX_TEXTO = 20_000;
+
 export function analizarMensaje(texto: string): AnalisisMensaje {
-  const normalizado = sinTildes(texto.toLowerCase()).replace(/\s+/g, ' ');
-  // Un enlace suelto (sin más texto) no es un mensaje.
-  const sinEnlaces = normalizado.replace(/\S*[a-z0-9-]+\.[a-z]{2,}\S*/g, ' ').trim();
-  if (sinEnlaces.split(' ').filter(Boolean).length < 3) return { veredicto: 'verde', senales: [] };
+  const normalizado = sinTildes(texto.slice(0, MAX_TEXTO).toLowerCase()).replace(/\s+/g, ' ');
+  // Un enlace suelto (sin más texto) no es un mensaje. Se cuenta palabra a palabra
+  // (sin expresiones que retrocedan, que se volverían lentísimas con textos raros).
+  const palabras = normalizado.split(' ').filter((p) => p && !/\.[a-z]{2,}/.test(p.slice(0, 300)));
+  if (palabras.length < 3) return { veredicto: 'verde', senales: [] };
 
   const senales: Senal[] = REGLAS.filter((regla) => regla.condiciones.every((c) => c.test(normalizado))).map(
     ({ id, gravedad, titulo, detalle }) => ({ id: `mensaje-${id}`, gravedad, titulo, detalle }),

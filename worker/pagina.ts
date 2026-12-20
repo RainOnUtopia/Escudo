@@ -38,7 +38,8 @@ export type ResultadoDescarga =
   | { estado: 'bloqueada' | 'no_valida' | 'error' };
 
 const MAX_REDIRECCIONES = 3;
-const MAX_BYTES = 2_000_000;
+// 1 MB basta para los datos del producto y mantiene la CPU por debajo del límite gratuito (10 ms).
+const MAX_BYTES = 1_000_000;
 
 /** Descarga el HTML de la página, siguiendo como mucho 3 redirecciones revisadas. */
 export async function descargarPagina(
@@ -115,6 +116,99 @@ async function leerConLimite(respuesta: Response, maxBytes: number): Promise<str
   }
 }
 
+/* ---------- Preparación del HTML (lineal y con topes) ---------- */
+
+/**
+ * El plan gratuito de Workers permite unos 10 ms de CPU por petición, y una página
+ * puede traer HTML hostil (miles de etiquetas sin cerrar) pensado para bloquear
+ * expresiones regulares. Por eso el HTML se recorre UNA vez, con indexOf, y el
+ * resto del trabajo se hace sobre trozos pequeños:
+ *   - cabeza: hasta </head> (máx. 200 KB), para las etiquetas meta;
+ *   - jsonLd: los bloques de datos estructurados (máx. 10, 200 KB cada uno);
+ *   - cuerpo: el HTML sin scripts, estilos ni comentarios (máx. 300 KB).
+ */
+export interface HtmlPreparado {
+  cabeza: string;
+  jsonLd: string[];
+  cuerpo: string;
+  /** Texto visible ya calculado (máx. 30.000 caracteres), para no repetir el trabajo. */
+  texto?: string;
+}
+
+const MAX_CABEZA = 100_000;
+const MAX_CUERPO = 150_000;
+const MAX_JSONLD = 200_000;
+const MAX_ESCANEO = 600_000;
+// La cabecera no se salta: dentro suele ir el JSON-LD (los scripts sí se saltan).
+const OMITIR = ['script', 'style', 'noscript', 'svg', 'template', 'iframe', 'title'];
+const PRIMERAS = new Set(OMITIR.map((t) => t[0]));
+
+let ultimo: { html: string; preparado: HtmlPreparado } | null = null;
+
+export function prepararHtml(html: string): HtmlPreparado {
+  if (ultimo && ultimo.html === html) return ultimo.preparado;
+  // Solo se pasa a minúsculas el principio: el cuerpo útil está ahí y así no se
+  // copia un documento entero de 2 MB.
+  const bajo = html.slice(0, MAX_ESCANEO).toLowerCase();
+  const finCabeza = bajo.indexOf('</head');
+  const cabeza = html.slice(0, Math.min(finCabeza === -1 ? MAX_CABEZA : finCabeza, MAX_CABEZA));
+
+  // 1. Datos estructurados: se salta de «<script» en «<script» por todo el documento
+  //    (en minúsculas, que es lo habitual; también se prueba «<SCRIPT»).
+  const jsonLd: string[] = [];
+  for (const [abre, cierra] of [['<script', '</script'], ['<SCRIPT', '</SCRIPT']] as const) {
+    for (let j = html.indexOf(abre); j !== -1 && jsonLd.length < 10; j = html.indexOf(abre, j + 7)) {
+      const finApertura = html.indexOf('>', j);
+      if (finApertura === -1) break;
+      if (finApertura - j > 500 || !html.slice(j, finApertura).toLowerCase().includes('ld+json')) continue;
+      const cierre = html.indexOf(cierra, finApertura);
+      if (cierre === -1) break;
+      if (cierre - finApertura - 1 <= MAX_JSONLD) jsonLd.push(html.slice(finApertura + 1, cierre));
+      j = cierre;
+    }
+  }
+
+  // 2. Cuerpo sin scripts, estilos ni comentarios, hasta un tamaño máximo.
+  const trozos: string[] = [];
+  let tamano = 0;
+  let i = 0;
+  while (i < bajo.length && tamano < MAX_CUERPO) {
+    const abre = bajo.indexOf('<', i);
+    if (abre === -1) {
+      trozos.push(html.slice(i, bajo.length));
+      break;
+    }
+    if (abre > i) {
+      trozos.push(html.slice(i, abre));
+      tamano += abre - i;
+    }
+    if (bajo.startsWith('<!--', abre)) {
+      const fin = bajo.indexOf('-->', abre + 4);
+      i = fin === -1 ? bajo.length : fin + 3;
+      continue;
+    }
+    const nombre = PRIMERAS.has(bajo[abre + 1] ?? '')
+      ? OMITIR.find((t) => bajo.startsWith(t, abre + 1) && ' \t\n\r>/'.includes(bajo[abre + 1 + t.length] ?? '>'))
+      : undefined;
+    if (nombre) {
+      const cierre = bajo.indexOf(`</${nombre}`, abre);
+      // Sin cierre: se descarta el resto (así un «<script>» suelto no obliga a buscar mil veces).
+      if (cierre === -1) break;
+      const finCierre = bajo.indexOf('>', cierre);
+      i = finCierre === -1 ? bajo.length : finCierre + 1;
+      continue;
+    }
+    const fin = bajo.indexOf('>', abre);
+    if (fin === -1) break;
+    trozos.push(html.slice(abre, fin + 1));
+    tamano += fin + 1 - abre;
+    i = fin + 1;
+  }
+  const preparado: HtmlPreparado = { cabeza, jsonLd, cuerpo: trozos.join('').slice(0, MAX_CUERPO) };
+  ultimo = { html, preparado };
+  return preparado;
+}
+
 /* ---------- Datos estructurados (schema.org en JSON-LD y etiquetas meta) ---------- */
 
 type Obj = Record<string, unknown>;
@@ -122,7 +216,8 @@ type Obj = Record<string, unknown>;
 /** Datos fiables que la propia tienda publica en formato estándar para buscadores. */
 export function extraerDatosEstructurados(html: string): Partial<DatosCompra> {
   const resultado: Partial<DatosCompra> = {};
-  const producto = buscarProducto(html);
+  const { cabeza, jsonLd, cuerpo } = prepararHtml(html);
+  const producto = buscarProducto(jsonLd);
 
   if (producto) {
     const nombre = texto(producto.name);
@@ -172,34 +267,34 @@ export function extraerDatosEstructurados(html: string): Partial<DatosCompra> {
 
   // Etiquetas meta (Open Graph y similares) como respaldo.
   if (resultado.producto === undefined) {
-    const titulo = meta(html, 'og:title');
+    const titulo = meta(cabeza, 'og:title');
     if (titulo) resultado.producto = titulo;
   }
   if (resultado.precio === undefined) {
-    const precio = numero(meta(html, 'product:price:amount') ?? meta(html, 'og:price:amount'));
+    const precio = numero(meta(cabeza, 'product:price:amount') ?? meta(cabeza, 'og:price:amount'));
     if (precio !== null) resultado.precio = precio;
   }
   if (resultado.moneda === undefined) {
-    const moneda = meta(html, 'product:price:currency') ?? meta(html, 'og:price:currency');
+    const moneda = meta(cabeza, 'product:price:currency') ?? meta(cabeza, 'og:price:currency');
     if (moneda) resultado.moneda = moneda;
   }
 
   // Microdatos (itemprop), que usan muchas tiendas hechas con PrestaShop, Magento, etc.
   if (resultado.precio === undefined) {
-    const precio = numero(itemprop(html, 'price') ?? itemprop(html, 'lowPrice'));
+    const precio = numero(itemprop(cuerpo, 'price') ?? itemprop(cuerpo, 'lowPrice'));
     if (precio !== null) resultado.precio = precio;
   }
   if (resultado.moneda === undefined) {
-    const moneda = itemprop(html, 'priceCurrency');
+    const moneda = itemprop(cuerpo, 'priceCurrency');
     if (moneda) resultado.moneda = moneda;
   }
   if (resultado.notaProducto === undefined) {
-    const nota = numero(itemprop(html, 'ratingValue'));
-    const mejor = numero(itemprop(html, 'bestRating')) ?? 5;
+    const nota = numero(itemprop(cuerpo, 'ratingValue'));
+    const mejor = numero(itemprop(cuerpo, 'bestRating')) ?? 5;
     if (nota !== null && mejor > 0) resultado.notaProducto = Math.round((nota / mejor) * 5 * 10) / 10;
   }
   if (resultado.opinionesProducto === undefined) {
-    const cuantas = numero(itemprop(html, 'reviewCount') ?? itemprop(html, 'ratingCount'));
+    const cuantas = numero(itemprop(cuerpo, 'reviewCount') ?? itemprop(cuerpo, 'ratingCount'));
     if (cuantas !== null) resultado.opinionesProducto = cuantas;
   }
   return resultado;
@@ -207,9 +302,11 @@ export function extraerDatosEstructurados(html: string): Partial<DatosCompra> {
 
 /** Valor de un microdato: su atributo content o, si no tiene, el texto que contiene. */
 function itemprop(html: string, nombre: string): string | null {
-  const etiqueta = html.match(new RegExp(`<[a-z]+[^>]*\\sitemprop=["']${nombre}["'][^>]*>([^<]*)`, 'i'));
+  if (!html.includes('itemprop')) return null;
+  // Cuantificadores con tope: el tiempo crece en línea recta aunque el HTML sea hostil.
+  const etiqueta = html.match(new RegExp(`<[a-z]{1,10}[^>]{0,1000}\\sitemprop=["']${nombre}["'][^>]{0,1000}>([^<]{0,200})`, 'i'));
   if (!etiqueta) return null;
-  const contenido = etiqueta[0].match(/\scontent=["']([^"']*)["']/i)?.[1] ?? etiqueta[1] ?? '';
+  const contenido = etiqueta[0].match(/\scontent=["']([^"']{0,200})["']/i)?.[1] ?? etiqueta[1] ?? '';
   return decodificarEntidades(contenido).trim() || null;
 }
 
@@ -223,17 +320,16 @@ const PRECIO = /(\d{1,3}([.,\s]\d{3})*[.,]\d{2}|\d+)\s?(€|eur\b)|€\s?\d/i;
  */
 export function pareceTienda(html: string, estructurados: Partial<DatosCompra>): boolean {
   if (estructurados.precio !== undefined || estructurados.opinionesProducto !== undefined) return true;
-  if (/product/i.test(meta(html, 'og:type') ?? '')) return true;
+  if (/product/i.test(meta(prepararHtml(html).cabeza, 'og:type') ?? '')) return true;
   const texto = htmlATexto(html, 30000);
   return BOTON_COMPRA.test(texto) && PRECIO.test(texto);
 }
 
-function buscarProducto(html: string): Obj | null {
-  const bloques = html.matchAll(/<script[^>]*type=["']?application\/ld\+json["']?[^>]*>([\s\S]*?)<\/script>/gi);
+function buscarProducto(bloques: string[]): Obj | null {
   for (const bloque of bloques) {
     let datos: unknown;
     try {
-      datos = JSON.parse(decodificarEntidades(bloque[1] ?? '').trim());
+      datos = JSON.parse(decodificarEntidades(bloque).trim());
     } catch {
       continue;
     }
@@ -268,8 +364,8 @@ function recorrer(valor: unknown, profundidad: number): Obj | null {
 function meta(html: string, nombre: string): string | null {
   const escapado = nombre.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const patrones = [
-    new RegExp(`<meta[^>]+(?:property|name)=["']${escapado}["'][^>]*content=["']([^"']*)["']`, 'i'),
-    new RegExp(`<meta[^>]+content=["']([^"']*)["'][^>]*(?:property|name)=["']${escapado}["']`, 'i'),
+    new RegExp(`<meta[^>]{1,500}?(?:property|name)=["']${escapado}["'][^>]{0,500}?content=["']([^"']{0,500})["']`, 'i'),
+    new RegExp(`<meta[^>]{1,500}?content=["']([^"']{0,500})["'][^>]{0,500}?(?:property|name)=["']${escapado}["']`, 'i'),
   ];
   for (const patron of patrones) {
     const m = html.match(patron);
@@ -282,24 +378,24 @@ function meta(html: string, nombre: string): string | null {
 
 /** Convierte el HTML en texto plano legible, recortado a un máximo de caracteres. */
 export function htmlATexto(html: string, maxCaracteres = 9000): string {
-  const titulo = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? '';
-  const descripcion = meta(html, 'description') ?? meta(html, 'og:description') ?? '';
-
-  const cuerpo = html
-    .replace(/<!--[\s\S]*?-->/g, ' ')
-    .replace(/<(script|style|noscript|svg|template|iframe|head)\b[\s\S]*?<\/\1>/gi, ' ')
-    .replace(/<\/?(br|p|div|li|ul|ol|h[1-6]|tr|td|th|section|article|nav|header|footer|main|aside|button|label|dd|dt)\b[^>]*>/gi, '\n')
-    .replace(/<[^>]+>/g, ' ');
-
-  const lineas = decodificarEntidades(`${titulo}\n${descripcion}\n${cuerpo}`)
-    .split('\n')
-    .map((l) => l.replace(/\s+/g, ' ').trim())
-    .filter((l) => l.length > 1);
-
-  // Quita líneas repetidas (menús, pies de página…).
-  const vistas = new Set<string>();
-  const unicas = lineas.filter((l) => (vistas.has(l) ? false : (vistas.add(l), true)));
-  return unicas.join('\n').slice(0, maxCaracteres);
+  const preparado = prepararHtml(html);
+  if (preparado.texto === undefined) {
+    const titulo = preparado.cabeza.match(/<title[^>]{0,200}>([^<]{0,300})/i)?.[1] ?? '';
+    const descripcion = meta(preparado.cabeza, 'description') ?? meta(preparado.cabeza, 'og:description') ?? '';
+    // El cuerpo ya viene sin scripts ni comentarios y con un tamaño máximo.
+    const cuerpo = preparado.cuerpo
+      .replace(/<\/?(br|p|div|li|ul|ol|h[1-6]|tr|td|th|section|article|nav|header|footer|main|aside|button|label|dd|dt)\b[^>]{0,2000}>/gi, '\n')
+      .replace(/<[^>]{0,2000}>/g, ' ');
+    const lineas = decodificarEntidades(`${titulo}\n${descripcion}\n${cuerpo}`)
+      .split('\n')
+      .map((l) => l.replace(/\s+/g, ' ').trim())
+      .filter((l) => l.length > 1);
+    // Quita líneas repetidas (menús, pies de página…).
+    const vistas = new Set<string>();
+    const unicas = lineas.filter((l) => (vistas.has(l) ? false : (vistas.add(l), true)));
+    preparado.texto = unicas.join('\n').slice(0, 30000);
+  }
+  return preparado.texto.slice(0, maxCaracteres);
 }
 
 const ENTIDADES: Record<string, string> = {

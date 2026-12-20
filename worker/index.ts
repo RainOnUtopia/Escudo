@@ -19,38 +19,13 @@ const PREFIJO_HOOK = 'https://api.cloudflare.com/client/v4/workers/builds/deploy
 
 export default {
   async fetch(request, env, ctx): Promise<Response> {
-    const { pathname } = new URL(request.url);
-
-    if (pathname === '/api/comprobar') {
-      if (request.method !== 'POST') {
-        return error(405, 'método no permitido', { Allow: 'POST' });
-      }
-      return comprobar(request, env, ctx);
+    try {
+      return await atender(request, env, ctx);
+    } catch {
+      // Un fallo inesperado nunca debe mostrar detalles internos: respuesta genérica.
+      // La app sigue funcionando con su análisis local.
+      return error(500, 'error interno');
     }
-
-    if (pathname === '/api/producto') {
-      if (request.method !== 'POST') {
-        return error(405, 'método no permitido', { Allow: 'POST' });
-      }
-      return analizarProducto(request, env, ctx);
-    }
-
-    // Diagnóstico: dice si las claves y la IA están configuradas, sin mostrar ninguna clave.
-    if (pathname === '/api/estado' && request.method === 'GET') {
-      const listas = await infoListas(env.ASSETS);
-      return json({
-        safeBrowsing: Boolean(env.SAFE_BROWSING_API_KEY),
-        urlhaus: Boolean(env.URLHAUS_AUTH_KEY),
-        virustotal: Boolean(env.VIRUSTOTAL_API_KEY),
-        ia: Boolean(env.AI),
-        listas: listas ? { fecha: listas.fecha, entradas: listas.entradas, fuentes: listas.fuentes } : null,
-        actualizacionListas: Boolean(env.DEPLOY_HOOK_URL?.startsWith(PREFIJO_HOOK)),
-      });
-    }
-
-    if (pathname.startsWith('/api/')) return error(404, 'no encontrado');
-
-    return env.ASSETS.fetch(request);
   },
 
   // Tarea programada (ver "triggers" en wrangler.jsonc): pide a Workers Builds una
@@ -61,3 +36,38 @@ export default {
     ctx.waitUntil(fetch(hook, { method: 'POST' }).then((r) => r.body?.cancel()));
   },
 } satisfies ExportedHandler<Env>;
+
+async function atender(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  const { pathname } = new URL(request.url);
+
+  if (pathname === '/api/comprobar') {
+    if (request.method !== 'POST') {
+      return error(405, 'método no permitido', { Allow: 'POST' });
+    }
+    return comprobar(request, env, ctx);
+  }
+
+  if (pathname === '/api/producto') {
+    if (request.method !== 'POST') {
+      return error(405, 'método no permitido', { Allow: 'POST' });
+    }
+    return analizarProducto(request, env, ctx);
+  }
+
+  // Diagnóstico: dice si las claves y la IA están configuradas, sin mostrar ninguna clave.
+  if (pathname === '/api/estado' && request.method === 'GET') {
+    const listas = await infoListas(env.ASSETS);
+    return json({
+      safeBrowsing: Boolean(env.SAFE_BROWSING_API_KEY),
+      urlhaus: Boolean(env.URLHAUS_AUTH_KEY),
+      virustotal: Boolean(env.VIRUSTOTAL_API_KEY),
+      ia: Boolean(env.AI),
+      listas: listas ? { fecha: listas.fecha, entradas: listas.entradas, fuentes: listas.fuentes } : null,
+      actualizacionListas: Boolean(env.DEPLOY_HOOK_URL?.startsWith(PREFIJO_HOOK)),
+    });
+  }
+
+  if (pathname.startsWith('/api/')) return error(404, 'no encontrado');
+
+  return env.ASSETS.fetch(request);
+}

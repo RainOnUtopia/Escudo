@@ -114,7 +114,7 @@ export function Avisos({ ir, guiaAbierta: guiaInicial }: Props) {
                     <li key={q}>{q}</li>
                   ))}
                 </ul>
-                {guia.origen && (
+                {guia.origen?.enlace.startsWith('https://www.incibe.es/') && (
                   <p className="nota">
                     Guía redactada automáticamente a partir de{' '}
                     <a href={guia.origen.enlace} target="_blank" rel="noopener noreferrer">

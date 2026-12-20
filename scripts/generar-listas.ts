@@ -11,7 +11,9 @@
  *   - info.json: fecha, número de entradas y fuentes.
  * El Worker solo lee el trozo que necesita: búsqueda rápida y sin enviar nada fuera.
  *
- * Si la descarga falla, se generan listas vacías y la compilación sigue adelante.
+ * Si la descarga falla o llega incompleta (menos de la mitad de entradas que la versión
+ * publicada), se reutilizan las listas que ya están publicadas en la web: la app nunca
+ * se queda sin protección por un fallo puntual de GitHub.
  * Uso: node --experimental-strip-types scripts/generar-listas.ts [archivo-local]
  */
 import { createHash } from 'node:crypto';
@@ -20,7 +22,9 @@ import { join } from 'node:path';
 import { parse } from 'tldts';
 import { FORMULARIOS, HOSTING_GRATUITO, MARCAS } from '../src/lib/enlaces/listas.ts';
 
-const FUENTE = 'https://raw.githubusercontent.com/Phishing-Database/Phishing.Database/master/phishing-domains-ACTIVE.txt';
+const FUENTE = process.env.FUENTE_LISTAS ?? 'https://raw.githubusercontent.com/Phishing-Database/Phishing.Database/master/phishing-domains-ACTIVE.txt';
+/** Web publicada, de donde se recuperan las listas actuales si la descarga falla. */
+const PRODUCCION = process.env.URL_PRODUCCION ?? 'https://escudo.marlenecela94.workers.dev';
 const SALIDA = join('dist', 'listas');
 const BYTES_HUELLA = 8;
 
@@ -50,6 +54,29 @@ const PLATAFORMAS = new Set([
 
 /** Dominios que nunca se marcan: oficiales de las marcas y administraciones españolas. */
 const OFICIALES = new Set(MARCAS.flatMap((m) => m.oficiales));
+
+/**
+ * Webs muy visitadas en España. Si la lista externa las incluyera (por error o porque
+ * alguien la manipulara), se ignoran: un falso aviso en una web así haría perder la
+ * confianza en la app.
+ */
+const NUNCA_MARCAR = new Set([
+  'elpais.com', 'elmundo.es', 'abc.es', 'lavanguardia.com', 'elperiodico.com', '20minutos.es', 'eldiario.es', 'rtve.es',
+  'antena3.com', 'telecinco.es', 'lasexta.com', 'cope.es', 'cadenaser.com', 'marca.com', 'as.com', 'sport.es', 'mundodeportivo.com',
+  'elconfidencial.com', 'publico.es', 'larazon.es', 'eltiempo.es', 'aemet.es', 'ara.cat', 'vilaweb.cat', '3cat.cat', 'ccma.cat',
+  'idealista.com', 'fotocasa.es', 'habitaclia.com', 'milanuncios.com', 'wallapop.com', 'vinted.es', 'infojobs.net',
+  'mercadona.es', 'carrefour.es', 'lidl.es', 'dia.es', 'alcampo.es', 'eroski.es', 'consum.es', 'bonpreuesclat.cat',
+  'elcorteingles.es', 'mediamarkt.es', 'pccomponentes.com', 'fnac.es', 'decathlon.es', 'ikea.com', 'leroymerlin.es',
+  'zara.com', 'mango.com', 'primark.com', 'hm.com', 'zalando.es', 'amazon.es', 'aliexpress.com', 'temu.com', 'shein.com',
+  'telefonica.es', 'movistar.es', 'vodafone.es', 'orange.es', 'yoigo.com', 'masmovil.es', 'digimobil.es', 'o2online.es',
+  'iberdrola.es', 'endesa.com', 'naturgy.es', 'repsol.es', 'totalenergies.es', 'holaluz.com',
+  'renfe.com', 'adif.es', 'aena.es', 'iberia.com', 'vueling.com', 'ryanair.com', 'airbnb.es', 'booking.com', 'tmb.cat',
+  'glovo.com', 'just-eat.es', 'uber.com', 'cabify.com', 'correos.es', 'seur.com', 'mrw.es', 'nacex.es', 'gls-spain.es', 'dhl.es',
+  'google.com', 'google.es', 'youtube.com', 'gmail.com', 'microsoft.com', 'live.com', 'outlook.com', 'office.com', 'apple.com',
+  'icloud.com', 'facebook.com', 'instagram.com', 'whatsapp.com', 'x.com', 'twitter.com', 'tiktok.com', 'linkedin.com',
+  'wikipedia.org', 'netflix.com', 'spotify.com', 'paypal.com', 'bizum.es', 'revolut.com', 'n26.com', 'wise.com',
+  'imagin.com', 'evobanco.com', 'bankinter.com', 'ing.es', 'openbank.es', 'bbva.es', 'caixabank.es', 'bancsabadell.com',
+]);
 // Una web pública puede aparecer en la lista porque la atacaron una vez; no se acusa a la administración.
 const TERMINACIONES_PUBLICAS = [
   'gob.es', 'gencat.cat', 'gva.es', 'juntadeandalucia.es', 'madrid.org', 'madrid.es', 'euskadi.eus', 'xunta.gal',
@@ -70,7 +97,7 @@ export function normalizar(linea: string): string | null {
 export function sePuedeMarcar(host: string): boolean {
   const dominio = parse(host).domain;
   if (!dominio) return false;
-  if (OFICIALES.has(dominio)) return false;
+  if (OFICIALES.has(dominio) || NUNCA_MARCAR.has(dominio)) return false;
   if (TERMINACIONES_PUBLICAS.some((t) => host === t || host.endsWith(`.${t}`))) return false;
   if (FORMULARIOS.some((f) => host === f.split('/')[0])) return false;
   if (PLATAFORMAS.has(dominio)) {
@@ -132,28 +159,70 @@ async function descargar(): Promise<string | null> {
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     return await r.text();
   } catch (e) {
-    console.warn(`[listas] No se pudo descargar Phishing.Database (${(e as Error).message}). Se publican listas vacías.`);
+    console.warn(`[listas] No se pudo descargar Phishing.Database (${(e as Error).message}).`);
     return null;
   }
+}
+
+/** Copia las listas que ya están publicadas. Devuelve false si no se puede. */
+async function reutilizarPublicadas(): Promise<boolean> {
+  try {
+    const info = await fetch(`${PRODUCCION}/listas/info.json`, { signal: AbortSignal.timeout(20_000) });
+    if (!info.ok || !(info.headers.get('Content-Type') ?? '').includes('json')) return false;
+    const datos = (await info.json()) as { entradas?: number; bytesHuella?: number };
+    if (!datos.entradas || datos.bytesHuella !== BYTES_HUELLA) return false;
+    const trozos: Buffer[] = [];
+    for (let i = 0; i < 256; i++) {
+      const r = await fetch(`${PRODUCCION}/listas/h/${i.toString(16).padStart(2, '0')}.bin`, { signal: AbortSignal.timeout(20_000) });
+      const bytes = Buffer.from(await r.arrayBuffer());
+      if (!r.ok || bytes.length % BYTES_HUELLA !== 0 || (r.headers.get('Content-Type') ?? '').includes('html')) return false;
+      trozos.push(bytes);
+    }
+    escribir(trozos, { ...datos, reutilizadas: true });
+    console.warn(`[listas] Se reutilizan las listas publicadas (${datos.entradas} entradas).`);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Número de entradas de la versión publicada, para detectar descargas incompletas. */
+async function entradasPublicadas(): Promise<number> {
+  try {
+    const r = await fetch(`${PRODUCCION}/listas/info.json`, { signal: AbortSignal.timeout(10_000) });
+    const datos = (await r.json()) as { entradas?: number };
+    return typeof datos.entradas === 'number' ? datos.entradas : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function escribir(trozos: Buffer[], info: object): void {
+  rmSync(SALIDA, { recursive: true, force: true });
+  mkdirSync(join(SALIDA, 'h'), { recursive: true });
+  trozos.forEach((trozo, i) => writeFileSync(join(SALIDA, 'h', `${i.toString(16).padStart(2, '0')}.bin`), trozo));
+  writeFileSync(join(SALIDA, 'info.json'), JSON.stringify(info));
 }
 
 async function principal(): Promise<void> {
   const texto = await descargar();
   const { hosts, descartados } = filtrar(texto?.split('\n') ?? []);
+  const publicadas = process.argv[2] ? 0 : await entradasPublicadas();
 
-  rmSync(SALIDA, { recursive: true, force: true });
-  mkdirSync(join(SALIDA, 'h'), { recursive: true });
-  trocear(hosts).forEach((trozo, i) => {
-    writeFileSync(join(SALIDA, 'h', `${i.toString(16).padStart(2, '0')}.bin`), trozo);
-  });
-  const info = {
+  // Descarga fallida o incompleta: mejor las listas de ayer que ninguna.
+  if (hosts.size === 0 || hosts.size < publicadas / 2) {
+    console.warn(`[listas] Descarga sospechosa (${hosts.size} entradas; publicadas: ${publicadas}).`);
+    if (await reutilizarPublicadas()) return;
+    if (hosts.size === 0) console.warn('[listas] Sin listas: la app funcionará con el resto de fuentes.');
+  }
+
+  escribir(trocear(hosts), {
     version: 1,
     fecha: new Date().toISOString(),
     bytesHuella: BYTES_HUELLA,
     entradas: hosts.size,
-    fuentes: texto ? ['Phishing.Database'] : [],
-  };
-  writeFileSync(join(SALIDA, 'info.json'), JSON.stringify(info));
+    fuentes: hosts.size > 0 ? ['Phishing.Database'] : [],
+  });
   console.log(`[listas] ${hosts.size} webs de engaño (${descartados} descartadas por ser plataformas o webs oficiales).`);
 }
 

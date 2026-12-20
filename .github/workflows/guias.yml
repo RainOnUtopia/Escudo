@@ -5,6 +5,10 @@
 #   3. Reglas fijas validan los textos (sin enlaces ni teléfonos salvo el 017).
 #   4. Si pasan la comprobación de tipos y las pruebas, se publica en «main» y
 #      Cloudflare lo despliega solo.
+#
+# Seguridad: el trabajo que ejecuta código (dependencias, IA) NO tiene permiso de
+# escritura. Solo el último trabajo, que no instala nada, puede publicar, y solo
+# acepta cambios en los dos archivos de datos de la guía.
 name: Actualizar guía de estafas
 
 on:
@@ -12,43 +16,75 @@ on:
     - cron: '17 7 * * 1' # Lunes a las 7:17 (UTC)
   workflow_dispatch: {}
 
-permissions:
-  contents: write
-  models: read
+permissions: {}
 
 concurrency:
   group: actualizar-guias
   cancel-in-progress: false
 
 jobs:
-  actualizar:
+  redactar:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      models: read
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
           cache: npm
-
-      - run: npm ci
-
+      - run: npm ci --ignore-scripts
       - name: Redactar y revisar guías
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node --experimental-strip-types --no-warnings scripts/proponer-guias.ts
-
-      - name: Comprobar y publicar
+      - name: Comprobar
         if: hashFiles('propuesta-guias.md') != ''
         run: |
-          cat propuesta-guias.md >> "$GITHUB_STEP_SUMMARY"
           npm run typecheck
           npm test
+          cat propuesta-guias.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Guardar el resultado
+        if: hashFiles('propuesta-guias.md') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: guias
+          path: |
+            src/lib/avisos/guias.json
+            src/lib/avisos/avisos-revisados.json
+            propuesta-guias.md
+          retention-days: 7
+
+  publicar:
+    needs: redactar
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Recuperar el resultado
+        id: resultado
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          name: guias
+          path: /tmp/guias
+      - name: Publicar
+        if: steps.resultado.outcome == 'success'
+        run: |
+          # Solo se aceptan JSON válidos y solo en estas dos rutas.
+          python3 -c "import json; json.load(open('/tmp/guias/src/lib/avisos/guias.json')); json.load(open('/tmp/guias/src/lib/avisos/avisos-revisados.json'))"
+          cp /tmp/guias/src/lib/avisos/guias.json src/lib/avisos/guias.json
+          cp /tmp/guias/src/lib/avisos/avisos-revisados.json src/lib/avisos/avisos-revisados.json
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add src/lib/avisos/guias.json src/lib/avisos/avisos-revisados.json
           git diff --cached --quiet && exit 0
-          git commit -m "Guía de estafas: actualización automática semanal" -m "$(head -c 3000 propuesta-guias.md)"
+          git commit -m "Guía de estafas: actualización automática semanal" -m "$(head -c 3000 /tmp/guias/propuesta-guias.md)"
           git pull --rebase origin main
           git push origin HEAD:main
