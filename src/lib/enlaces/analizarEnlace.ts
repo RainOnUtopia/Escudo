@@ -149,7 +149,9 @@ export function analizarEnlace(entrada: string): AnalisisEnlace | null {
     });
   }
 
-  const textoCompleto = `${servidor}${url.pathname}${url.search}`.toLowerCase();
+  // Solo el dominio y la ruta: los parámetros (?…) suelen llevar códigos aleatorios largos
+  // que pueden contener estas palabras por casualidad.
+  const textoCompleto = `${servidor}${url.pathname}`.toLowerCase();
   if (!oficial && PALABRAS_SENSIBLES.some((p) => textoCompleto.includes(p))) {
     senales.push({
       id: 'palabras',

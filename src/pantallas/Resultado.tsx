@@ -9,6 +9,8 @@ import {
   IconoInfo,
   IconoVolver,
 } from '../componentes/Iconos';
+import { Escuchar } from '../componentes/Escuchar';
+import { IconoCarrito } from '../componentes/Iconos';
 import type { Navegar } from '../navegacion';
 
 interface Props {
@@ -16,6 +18,7 @@ interface Props {
   analisis: AnalisisEnlace | null;
   totalEnlaces: number;
   consultando: boolean;
+  analizarCompra: (analisis: AnalisisEnlace) => void;
 }
 
 const TEXTOS: Record<Veredicto, { etiqueta: string; titulo: string; resumen: (n: number) => string }> = {
@@ -53,7 +56,7 @@ const PASOS: Record<Veredicto, { titulo: string; texto?: string }[]> = {
   verde: [],
 };
 
-export function Resultado({ ir, analisis, totalEnlaces, consultando }: Props) {
+export function Resultado({ ir, analisis, totalEnlaces, consultando, analizarCompra }: Props) {
   if (!analisis) return <SinEnlace ir={ir} />;
 
   const v = analisis.veredicto;
@@ -75,10 +78,14 @@ export function Resultado({ ir, analisis, totalEnlaces, consultando }: Props) {
         <p>{textos.resumen(graves)}</p>
       </section>
 
-      {consultando && (
+      {consultando ? (
         <p className="cargando" role="status">
           Consultando listas de webs peligrosas…
         </p>
+      ) : (
+        <Escuchar
+          texto={[textos.titulo, textos.resumen(graves), ...PASOS[v].map((p) => p.titulo), ...analisis.senales.map((s) => s.titulo)].join('. ')}
+        />
       )}
 
       {PASOS[v].length > 0 && (
@@ -149,6 +156,11 @@ export function Resultado({ ir, analisis, totalEnlaces, consultando }: Props) {
       {v !== 'verde' && (
         <button className="boton boton-peligro" onClick={() => ir('estafado')}>
           {v === 'rojo' ? 'Ya pulsé o pagué: ayúdame' : 'Ya respondí: ayúdame'}
+        </button>
+      )}
+      {v !== 'rojo' && !consultando && (
+        <button className="boton boton-secundario" onClick={() => analizarCompra(analisis)}>
+          <IconoCarrito color="var(--azul)" /> Voy a comprar aquí: revisar la compra
         </button>
       )}
       {v === 'verde' && (

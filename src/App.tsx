@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { consultarProducto } from './lib/compras/consultarProducto';
+import { buscarTienda, pareceProducto, type Tienda } from './lib/compras/tiendas';
+import type { InformeProducto } from './lib/compras/tipos';
 import { analizarEnlace } from './lib/enlaces/analizarEnlace';
 import { combinarInforme } from './lib/enlaces/combinarInforme';
 import { consultarServidor } from './lib/enlaces/consultarServidor';
@@ -9,6 +12,17 @@ import { Comprobar } from './pantallas/Comprobar';
 import { Estafado } from './pantallas/Estafado';
 import { Inicio } from './pantallas/Inicio';
 import { Resultado } from './pantallas/Resultado';
+import { ResultadoCompra } from './pantallas/ResultadoCompra';
+
+const CLAVE_LETRA = 'defensa:letra-grande';
+
+function leerLetraGrande(): boolean {
+  try {
+    return window.localStorage.getItem(CLAVE_LETRA) === '1';
+  } catch {
+    return false;
+  }
+}
 
 const MAX_ENLACES = 5;
 const ORDEN = { rojo: 0, ambar: 1, verde: 2 } as const;
@@ -37,7 +51,21 @@ export default function App() {
   const [analisis, setAnalisis] = useState<AnalisisEnlace | null>(null);
   const [totalEnlaces, setTotalEnlaces] = useState(0);
   const [consultando, setConsultando] = useState(false);
+  const [compraTienda, setCompraTienda] = useState<Tienda | undefined>(undefined);
+  const [compraInforme, setCompraInforme] = useState<InformeProducto | null>(null);
+  const [compraCargando, setCompraCargando] = useState(false);
+  const [letraGrande, setLetraGrande] = useState(leerLetraGrande);
   const consultaActual = useRef(0);
+
+  // Tamaño de letra elegido con el botón «Aa» (se recuerda en este móvil).
+  useEffect(() => {
+    document.documentElement.classList.toggle('letra-grande', letraGrande);
+    try {
+      window.localStorage.setItem(CLAVE_LETRA, letraGrande ? '1' : '0');
+    } catch {
+      // Sin almacenamiento disponible: el cambio dura hasta cerrar la app.
+    }
+  }, [letraGrande]);
 
   const ir = useCallback((destino: Pantalla) => {
     window.history.pushState({ pantalla: destino }, '');
@@ -67,8 +95,21 @@ export default function App() {
       .map(analizarEnlace)
       .filter((a): a is AnalisisEnlace => a !== null);
 
+    const principal = masSospechoso(locales);
     setTotalEnlaces(locales.length);
-    setAnalisis(masSospechoso(locales));
+    setAnalisis(principal);
+
+    // Un solo enlace de tienda o de producto: se revisa como compra sin preguntar.
+    const esCompra =
+      principal !== null &&
+      locales.length === 1 &&
+      principal.veredicto !== 'rojo' &&
+      (buscarTienda(principal.dominio) !== undefined || pareceProducto(principal.enlace));
+    if (principal && esCompra) {
+      await revisarCompra(principal, true);
+      return;
+    }
+
     ir('resultado');
     if (locales.length === 0) return;
 
@@ -86,14 +127,52 @@ export default function App() {
     setConsultando(false);
   }
 
+  /**
+   * Revisa un enlace como compra: listas de amenazas (si aún no se hizo) y lectura
+   * de la página del producto, a la vez. `consultarListas` es false cuando el enlace
+   * ya pasó por las listas en la pantalla de resultado.
+   */
+  async function revisarCompra(local: AnalisisEnlace, consultarListas: boolean) {
+    const id = ++consultaActual.current;
+    setAnalisis(local);
+    setCompraTienda(buscarTienda(local.dominio));
+    setCompraInforme(null);
+    setCompraCargando(true);
+    setConsultando(false);
+    ir('compra');
+
+    const [remoto, informe] = await Promise.all([
+      consultarListas ? consultarServidor(local.enlace) : Promise.resolve(null),
+      consultarProducto(local.enlace),
+    ]);
+    if (id !== consultaActual.current) return;
+    setAnalisis(remoto ? combinarInforme(local, remoto) : local);
+    setCompraInforme(informe);
+    setCompraCargando(false);
+  }
+
   switch (pantalla) {
     case 'comprobar':
       return <Comprobar ir={ir} textoInicial={texto} alComprobar={comprobar} />;
     case 'resultado':
-      return <Resultado ir={ir} analisis={analisis} totalEnlaces={totalEnlaces} consultando={consultando} />;
+      return (
+        <Resultado
+          ir={ir}
+          analisis={analisis}
+          totalEnlaces={totalEnlaces}
+          consultando={consultando}
+          analizarCompra={(a) => void revisarCompra(a, false)}
+        />
+      );
+    case 'compra':
+      return analisis ? (
+        <ResultadoCompra ir={ir} enlace={analisis} tienda={compraTienda} informe={compraInforme} cargando={compraCargando} />
+      ) : (
+        <Inicio ir={ir} letraGrande={letraGrande} cambiarLetra={() => setLetraGrande((g) => !g)} />
+      );
     case 'estafado':
       return <Estafado ir={ir} />;
     default:
-      return <Inicio ir={ir} />;
+      return <Inicio ir={ir} letraGrande={letraGrande} cambiarLetra={() => setLetraGrande((g) => !g)} />;
   }
 }

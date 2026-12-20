@@ -7,6 +7,8 @@ Kit de ciberseguridad **gratuito** para que cualquier persona, sin conocimientos
 ## Qué hace ahora
 
 - **Comprobar algo sospechoso:** pegas un SMS, un WhatsApp, un correo o un enlace y recibes un semáforo (rojo, ámbar o verde), los motivos y qué hacer.
+- **Revisar una compra:** pegas el enlace de un producto y la app lee la página por ti: precio, plazo de entrega, formas de pago, vendedor y opiniones, explicados en frases sencillas, con consejos antes de pagar.
+- **Accesible:** botón «Escuchar el resultado» (voz del propio móvil) y botón «Aa» para agrandar la letra.
 - **Me han estafado:** pasos ordenados según lo ocurrido y contacto con el 017 de INCIBE.
 - Se instala en el móvil como una app (PWA) y funciona sin conexión con las reglas locales.
 
@@ -18,7 +20,8 @@ El comprobador combina dos capas:
 ## Privacidad
 
 - El texto pegado **no sale del dispositivo**; al servidor solo viajan los enlaces.
-- El servidor **no guarda ni registra** enlaces y nunca los visita.
+- El servidor **no guarda ni registra** enlaces. Solo visita la página cuando se revisa una compra, sin cookies y sin los parámetros de seguimiento del enlace.
+- La IA solo copia datos de la página a un formato fijo; el semáforo lo deciden reglas fijas, nunca la IA.
 - Sin cuentas, sin anuncios, sin rastreadores. La tipografía se sirve desde la propia app.
 
 Más detalle en el [modelo de amenazas](docs/modelo-de-amenazas.md).
@@ -44,18 +47,18 @@ npx wrangler dev                    # abre http://localhost:8787
 
 ## Publicarlo gratis en Cloudflare Workers
 
-Todo el proyecto cabe en el plan gratuito de Cloudflare, sin tarjeta. La configuración está en `wrangler.jsonc`: la web se sirve como archivos estáticos (gratis y sin límite) y solo `/api/*` ejecuta el Worker (100.000 peticiones al día gratis).
+Todo el proyecto cabe en el plan gratuito de Cloudflare, sin tarjeta. La configuración está en `wrangler.jsonc`: la web se sirve como archivos estáticos (gratis y sin límite), solo `/api/*` ejecuta el Worker (100.000 peticiones al día gratis) y el análisis de compras usa Workers AI (10.000 «neuronas» al día gratis; al agotarlas, deja de responder hasta el día siguiente sin cobrar nada).
 
-La publicación es automática: el flujo `.github/workflows/publicar.yml` compila, prueba y publica la app en cada cambio de `main`. Solo hay que configurarlo una vez:
+1. En Cloudflare: **Workers & Pages → Create application → Import a repository** y elige este repositorio, rama `main`.
+2. Nombre del proyecto: `escudo` (debe coincidir con `name` en `wrangler.jsonc`).
+3. Build command: `npm run build` · Deploy command: `npx wrangler deploy`.
+4. En el Worker: **Settings → Variables and Secrets**, añade como **Secret** `SAFE_BROWSING_API_KEY` y `URLHAUS_AUTH_KEY`.
 
-1. En Cloudflare: **Mi perfil → API Tokens → Create Token**, plantilla **Edit Cloudflare Workers**. Copia el token.
-2. En Cloudflare: copia tu **Account ID** (aparece en la página de Workers & Pages).
-3. En GitHub: **Settings → Secrets and variables → Actions → New repository secret** y crea:
-   - `CLOUDFLARE_API_TOKEN` y `CLOUDFLARE_ACCOUNT_ID`
-   - `SAFE_BROWSING_API_KEY` y `URLHAUS_AUTH_KEY` (opcionales; el flujo las guarda como secretos del Worker)
-4. En GitHub: **Actions → Publicar en Cloudflare → Run workflow**, o simplemente fusiona un cambio en `main`.
+Cloudflare vuelve a publicar la app sola cada vez que cambia `main`. La IA no necesita ninguna clave: se activa con la línea `"ai"` de `wrangler.jsonc`.
 
-La app queda en `escudo.<tu-subdominio>.workers.dev`. Para comprobar que la API funciona, comprueba `www.renfe.com` en la app y espera unos segundos: deberían aparecer «No aparece en las listas de webs peligrosas consultadas» y la antigüedad de la web.
+Para comprobar que todo funciona:
+- Comprueba `www.renfe.com`: deberían aparecer «No aparece en las listas de webs peligrosas consultadas» y la antigüedad de la web.
+- Comprueba el enlace de un producto de una tienda online: debería aparecer «Lo que dice la página» con el precio, el envío y las formas de pago.
 
 ### Conseguir las claves (gratis)
 

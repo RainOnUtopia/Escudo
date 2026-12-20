@@ -5,8 +5,9 @@
  * el resto de peticiones las sirve Cloudflare directamente, gratis y sin límite.
  */
 import { comprobar, type EnvComprobar } from './comprobar';
+import { analizarProducto, type EnvProducto } from './producto';
 
-interface Env extends EnvComprobar {
+interface Env extends EnvComprobar, EnvProducto {
   ASSETS: Fetcher;
 }
 
@@ -19,6 +20,13 @@ export default {
         return json({ error: 'método no permitido' }, 405, { Allow: 'POST' });
       }
       return comprobar(request, env, ctx);
+    }
+
+    if (pathname === '/api/producto') {
+      if (request.method !== 'POST') {
+        return json({ error: 'método no permitido' }, 405, { Allow: 'POST' });
+      }
+      return analizarProducto(request, env, ctx);
     }
 
     if (pathname.startsWith('/api/')) return json({ error: 'no encontrado' }, 404);
