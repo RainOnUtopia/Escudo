@@ -35,7 +35,8 @@ export function Privacidad({ ir }: { ir: Navegar }) {
           <li>
             También se mira, dentro de nuestro servidor, si la web está entre las más visitadas del mundo (lista Tranco,
             tranco-list.eu) y, si muestra el sello de Confianza Online, se comprueba en su buscador público solo el nombre de
-            la web.
+            la web. En las webs .es se pregunta al archivo de Internet (archive.org) desde cuándo tiene copias, también solo
+            con el nombre de la web.
           </li>
           <li>
             En los casos dudosos se pregunta a VirusTotal, pero solo el nombre de la web (por ejemplo, «tienda-ejemplo.com»),

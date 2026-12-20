@@ -99,6 +99,14 @@ export default function App() {
     return () => window.removeEventListener('popstate', alVolver);
   }, []);
 
+  // Lo que llega con «Compartir → Defens@» se comprueba al momento, sin pulsar nada más.
+  const compartidoRevisado = useRef(false);
+  useEffect(() => {
+    if (!compartido.trim() || compartidoRevisado.current) return;
+    compartidoRevisado.current = true;
+    void comprobar(compartido);
+  }, []);
+
   // Al cambiar de pantalla: arriba del todo y el foco en el título (lectores de pantalla).
   useEffect(() => {
     window.scrollTo(0, 0);

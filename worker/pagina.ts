@@ -372,7 +372,7 @@ function recorrer(valor: unknown, profundidad: number): Obj | null {
   return null;
 }
 
-function meta(html: string, nombre: string): string | null {
+export function meta(html: string, nombre: string): string | null {
   const escapado = nombre.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const patrones = [
     new RegExp(`<meta[^>]{1,500}?(?:property|name)=["']${escapado}["'][^>]{0,500}?content=["']([^"']{0,500})["']`, 'i'),

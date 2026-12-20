@@ -12,6 +12,7 @@ import { HOSTING_GRATUITO } from '../src/lib/enlaces/listas';
 import { desacortar, esAcortador } from './desacortar';
 import { claveCliente, error, json, LimitePeticiones, leerPeticionJson, sha256 } from './http';
 import { consultarListas, type EstadoListas } from './listas';
+import { primeraCopiaArchivada } from './archivo';
 import { esPopular } from './popularidad';
 import { consultarRdap } from './rdap';
 import { consultarVirusTotal, type EstadoVirusTotal } from './virustotal';
@@ -37,11 +38,15 @@ interface Informe {
   listas: EstadoListas;
   /** Entre las 100.000 webs más visitadas (lista Tranco); null si no se sabe. */
   popular: boolean | null;
+  /** Primera copia en el archivo de Internet (solo en terminaciones sin RDAP, como .es). */
+  archivadaDesde: string | null;
   virustotal: EstadoVirusTotal;
   virustotalMotores?: number;
 }
 
 const ANIOS_SIN_SEGUNDA_OPINION = 5;
+/** Terminaciones cuyo registro no ofrece RDAP (se consulta el archivo de Internet). */
+const SIN_RDAP = new Set(['es']);
 
 const TAMANO_MAXIMO = 4096;
 // Tiempos pensados para que la respuesta llegue en menos de 9 s en el peor caso:
@@ -90,18 +95,23 @@ export async function comprobar(
   // servicio, no la de la web: daría una falsa sensación de antigüedad. No se consulta.
   const esHostingGratuito = dominio !== null && HOSTING_GRATUITO.has(dominio) && revisar.hostname !== dominio;
   const direcciones = destino ? [enlace.href, destino] : [enlace.href];
-  const [safeBrowsing, urlhaus, dominioCreado, listas, popular] = await Promise.all([
+  // Sin RDAP (como en .es) se mira desde cuándo aparece la web en el archivo de Internet.
+  const consultarFecha = dominio !== null && !esHostingGratuito && !esAcortador(revisar);
+  const sinRdap = dominio !== null && SIN_RDAP.has(dominio.split('.').pop() ?? '');
+  const [safeBrowsing, urlhaus, dominioCreado, listas, popular, archivadaDesde] = await Promise.all([
     consultarSafeBrowsing(direcciones, env.SAFE_BROWSING_API_KEY, fetcher),
     consultarUrlhausVarias(direcciones, env.URLHAUS_AUTH_KEY, fetcher),
-    dominio && !esHostingGratuito && !esAcortador(revisar) ? consultarRdap(dominio) : Promise.resolve(null),
+    consultarFecha && !sinRdap ? consultarRdap(dominio) : Promise.resolve(null),
     consultarListas(env.ASSETS, revisar.hostname),
     esHostingGratuito ? Promise.resolve(null) : esPopular(env.ASSETS, revisar.hostname),
+    consultarFecha && sinRdap ? primeraCopiaArchivada(dominio, fetcher) : Promise.resolve(null),
   ]);
 
   // Segunda opinión de VirusTotal solo en los casos dudosos: si nada lo ha marcado ya
   // y la web no es antigua. Así la cuota gratuita (pequeña) rinde más.
   const yaMarcada = safeBrowsing === 'peligroso' || urlhaus === 'malware' || listas === 'listada';
-  const anios = dominioCreado ? (Date.now() - Date.parse(dominioCreado)) / (365.25 * 24 * 3600 * 1000) : 0;
+  const desde = dominioCreado ?? archivadaDesde;
+  const anios = desde ? (Date.now() - Date.parse(desde)) / (365.25 * 24 * 3600 * 1000) : 0;
   const vt =
     yaMarcada || anios >= ANIOS_SIN_SEGUNDA_OPINION
       ? { estado: env.VIRUSTOTAL_API_KEY ? ('no_consultado' as const) : ('no_configurado' as const) }
@@ -114,6 +124,7 @@ export async function comprobar(
     destino,
     listas,
     popular,
+    archivadaDesde,
     virustotal: vt.estado,
     ...(vt.motores !== undefined ? { virustotalMotores: vt.motores } : {}),
   };

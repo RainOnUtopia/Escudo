@@ -10,6 +10,7 @@ import {
   comprobarSello,
   detectarPlataforma,
   detectarTecnicas,
+  nombresDelSitio,
 } from '../../worker/condiciones';
 
 // Textos inventados que imitan condiciones reales.
@@ -258,5 +259,19 @@ describe('sello de Confianza Online', () => {
     const fetcher = vi.fn(async () => new Response('', { status: 500 }));
     const r = await comprobarSello(pedir({ origen: 'https://tienda-ejemplo.com/' }), fetcher as unknown as typeof fetch);
     expect((await r.json<ResultadoPaginaCondiciones>()).hallazgos).toEqual([]);
+  });
+});
+
+describe('nombre con el que se presenta la web', () => {
+  it('toma el nombre del sitio, el final del título y el logotipo', () => {
+    const html = `<html><head><title>Taladro percutor 20 V | LIDL Ofertas</title>
+      <meta property="og:site_name" content="Lidl España"></head>
+      <body><header><img class="header-logo" src="/img/logo.png" alt="LIDL logo"></header>
+      <img src="/p/taladro.jpg" alt="Taladro Parkside"></body></html>`;
+    expect(nombresDelSitio(html)).toEqual(['Lidl España', 'LIDL Ofertas', 'LIDL']);
+  });
+
+  it('no usa el nombre del producto', () => {
+    expect(nombresDelSitio('<html><head><title>Zapatillas Nike Air Max 90 - Zalando</title></head><body></body></html>')).toEqual(['Zalando']);
   });
 });

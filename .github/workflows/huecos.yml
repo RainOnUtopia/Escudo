@@ -1,0 +1,78 @@
+# Cada semana comprueba si Defens@ detecta los mensajes de ejemplo de los avisos
+# recientes de INCIBE. Si alguno se escapa, abre un aviso («issue») en GitHub, que te
+# llega por correo; cuando vuelven a detectarse todos, lo cierra solo.
+#
+# Seguridad: el trabajo que ejecuta código y la IA solo puede leer. El que abre o
+# cierra el aviso no instala nada ni ejecuta código del repositorio.
+name: Buscar huecos en la detección
+
+on:
+  schedule:
+    - cron: '37 8 * * 3' # Miércoles a las 8:37 (UTC)
+  workflow_dispatch: {}
+
+permissions: {}
+
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      models: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Copiar los ejemplos de los avisos de INCIBE
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node --experimental-strip-types --no-warnings scripts/buscar-huecos.ts
+      - name: Pasarlos por las reglas de la app
+        id: huecos
+        continue-on-error: true
+        env:
+          HUECOS: '1'
+        run: npx vitest run tests/worker/huecos.test.ts
+      - name: Guardar el resultado
+        run: |
+          echo "${{ steps.huecos.outcome }}" > resultado.txt
+          cat huecos.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: huecos
+          path: |
+            huecos.md
+            resultado.txt
+          retention-days: 7
+
+  avisar:
+    needs: revisar
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: huecos
+      - name: Abrir, actualizar o cerrar el aviso
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          titulo="Huecos: Defens@ no detecta algunos ejemplos de INCIBE"
+          abierto=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$titulo\" in:title" --json number --jq '.[0].number // empty')
+          if [ "$(cat resultado.txt)" = "failure" ]; then
+            if [ -n "$abierto" ]; then
+              gh issue comment "$abierto" --repo "$GITHUB_REPOSITORY" --body-file huecos.md
+            else
+              gh issue create --repo "$GITHUB_REPOSITORY" --title "$titulo" --body-file huecos.md
+            fi
+          elif [ -n "$abierto" ]; then
+            gh issue close "$abierto" --repo "$GITHUB_REPOSITORY" --comment "$(head -1 huecos.md)"
+          fi

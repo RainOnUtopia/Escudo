@@ -67,6 +67,12 @@ jobs:
             exit 1
           fi
           echo "✅ Última actualización semanal de la guía: $estado." >> vigilancia.md
+          huecos=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow huecos.yml --limit 1 --json conclusion --jq '.[0].conclusion // "sin ejecutar"')
+          if [ "$huecos" = "failure" ]; then
+            echo "❌ La última búsqueda semanal de huecos en la detección falló. Revisa Actions → «Buscar huecos en la detección»." >> vigilancia.md
+            exit 1
+          fi
+          echo "✅ Última búsqueda semanal de huecos: $huecos." >> vigilancia.md
 
       - name: Abrir, actualizar o cerrar el aviso
         env:

@@ -285,3 +285,18 @@ describe('páginas de anuncio y enlaces cortos de Google', () => {
     expect(ids).not.toContain('enlace-afiliado');
   });
 });
+
+describe('tiendas y marcas copiadas', () => {
+  it.each(['https://aldi.pondmart.shop/', 'https://zara-outlet-rebajas.shop/', 'https://decathlonliquidacion.com/', 'https://lidl.ofertas-hogar.top/'])(
+    '%s se hace pasar por una tienda conocida',
+    (enlace) => {
+      const r = analizarEnlace(enlace)!;
+      expect(r.senales.map((s) => s.id)).toContain('suplantacion');
+      expect(r.veredicto).toBe('rojo');
+    },
+  );
+
+  it.each(['https://www.lidl.es/', 'https://www.zaragoza.es/', 'https://www.aldi-sued.de/', 'https://es.shein.com/'])('%s no da falsos avisos', (enlace) => {
+    expect(analizarEnlace(enlace)!.senales.map((s) => s.id)).not.toContain('suplantacion');
+  });
+});

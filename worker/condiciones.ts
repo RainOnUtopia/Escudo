@@ -13,7 +13,7 @@ import { parse } from 'tldts';
 import type { HallazgoCondiciones, IndicioTecnico, ResultadoPaginaCondiciones } from '../src/lib/compras/tipos';
 import { esNifValido, pareceNif } from '../src/lib/compras/nif';
 import { claveCliente, error, json, LimitePeticiones, leerPeticionJson } from './http';
-import { decodificarEntidades, descargarPagina, esDireccionPublica, htmlATexto } from './pagina';
+import { decodificarEntidades, descargarPagina, esDireccionPublica, htmlATexto, meta, prepararHtml } from './pagina';
 
 /* ---------- 1. En la página del producto ---------- */
 
@@ -158,6 +158,39 @@ export function detectarTecnicas(html: string, codigo = etiquetasDeCodigo(html.t
   if (HERRAMIENTAS_REVENTA.some((h) => codigo.includes(h))) tecnicas.push('dropshipping');
   if (HERRAMIENTAS_PRISA.some((h) => codigo.includes(h))) tecnicas.push('urgencia-automatica');
   return tecnicas;
+}
+
+/* ---------- Nombre con el que se presenta la web ---------- */
+
+/**
+ * Cómo se llama la web a sí misma: nombre del sitio (og:site_name, application-name),
+ * la última parte del título («Producto | Tienda») y el texto del logotipo.
+ * La app compara estos nombres con las marcas conocidas: una tienda falsa de Lidl se
+ * llama «Lidl» aunque su dirección no lo diga.
+ */
+export function nombresDelSitio(html: string, bajo = html.slice(0, 150_000).toLowerCase()): string[] {
+  const { cabeza } = prepararHtml(html);
+  const nombres: string[] = [];
+  const anadir = (valor: string | null | undefined) => {
+    const limpio = decodificarEntidades(valor ?? '').replace(/\s+/g, ' ').trim().slice(0, 80);
+    if (limpio.length >= 2 && !nombres.includes(limpio)) nombres.push(limpio);
+  };
+  anadir(meta(cabeza, 'og:site_name'));
+  anadir(meta(cabeza, 'application-name'));
+  const titulo = cabeza.match(/<title[^>]{0,200}>([^<]{1,300})/i)?.[1] ?? '';
+  const partes = decodificarEntidades(titulo).split(/\s[|\-–—·:]\s/);
+  if (partes.length > 1) anadir(partes[partes.length - 1]);
+  // Logotipo: las dos primeras imágenes cuyo nombre, clase o id dicen «logo».
+  let vistos = 0;
+  for (let i = bajo.indexOf('<img'); i !== -1 && i < 150_000 && vistos < 2; i = bajo.indexOf('<img', i + 4)) {
+    const fin = bajo.indexOf('>', i);
+    if (fin === -1 || fin - i > 1500) continue;
+    const etiqueta = html.slice(i, fin);
+    if (!/logo/i.test(etiqueta)) continue;
+    vistos++;
+    anadir(etiqueta.match(/\balt\s*=\s*["']([^"']{1,120})["']/i)?.[1]?.replace(/\blogo(tipo)?\b/gi, ''));
+  }
+  return nombres.slice(0, 4);
 }
 
 /* ---------- Sello de Confianza Online ---------- */

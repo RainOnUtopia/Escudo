@@ -92,6 +92,21 @@ async function comprobar(): Promise<Comprobacion[]> {
     return { nombre: 'Google Safe Browsing responde', ok: datos.safeBrowsing === 'peligroso', detalle: `respuesta: ${datos.safeBrowsing ?? r.status}` };
   });
 
+  await intentar('Archivo de Internet', async () => {
+    const r = await obtener('/api/comprobar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: WEB },
+      // Web .es muy antigua: el registro .es no da su fecha, así que se mira el archivo de Internet.
+      body: JSON.stringify({ enlace: 'https://www.rtve.es/' }),
+    });
+    const datos = (await r.json()) as { archivadaDesde?: string | null };
+    return {
+      nombre: 'Antigüedad de webs .es (archivo de Internet)',
+      ok: typeof datos.archivadaDesde === 'string',
+      detalle: datos.archivadaDesde ? `primera copia: ${datos.archivadaDesde.slice(0, 10)}` : 'sin respuesta del archivo',
+    };
+  });
+
   await intentar('Avisos', async () => {
     const datos = (await (await obtener('/avisos.json')).json()) as { generado?: string; avisos?: unknown[] };
     const dias = diasDesde(datos.generado);

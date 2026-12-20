@@ -111,6 +111,19 @@ export function combinarInforme(
     comprobaciones.push({ id: 'popular', texto: 'Es una de las 100.000 webs más visitadas del mundo (según la lista Tranco).' });
   }
 
+  // Sin fecha de alta (p. ej. en .es): solo se informa de desde cuándo hay copias archivadas.
+  // No cuenta como garantía: un dominio caducado puede comprarlo otra persona con su historial.
+  if (!remoto.dominioCreado && remoto.archivadaDesde) {
+    const desde = new Date(remoto.archivadaDesde);
+    const anios = (ahora.getTime() - desde.getTime()) / (365.25 * DIA_MS);
+    if (Number.isFinite(anios) && anios >= 1) {
+      comprobaciones.push({
+        id: 'archivo',
+        texto: `Hay copias de esta web en el archivo de Internet desde ${desde.getUTCFullYear()}.`,
+      });
+    }
+  }
+
   if (remoto.dominioCreado) {
     if (Number.isFinite(dias) && dias >= 0) {
       if (dias < 30 && !esOficial) {

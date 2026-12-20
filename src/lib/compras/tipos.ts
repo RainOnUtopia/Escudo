@@ -65,6 +65,8 @@ export interface InformeProducto {
   paginasCondiciones?: string[];
   /** La página muestra el sello de Confianza Online (y el enlace de su ficha, si lo tiene). */
   selloConfianzaOnline?: { enlace: string | null } | null;
+  /** Cómo se llama la web a sí misma (nombre del sitio, final del título, logotipo). */
+  nombresSitio?: string[];
 }
 
 /** Pistas técnicas del código de la página. */

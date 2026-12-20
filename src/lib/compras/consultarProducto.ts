@@ -21,7 +21,10 @@ async function pedir(ruta: string, cuerpo: unknown, tiempoMaximoMs: number): Pro
     const publicidad = Array.isArray(datos.publicidad)
       ? datos.publicidad.filter((p) => INDICIOS_PUBLICIDAD.includes(p))
       : [];
-    return { ...(datos as InformeProducto), publicidad };
+    const nombresSitio = Array.isArray(datos.nombresSitio)
+      ? datos.nombresSitio.filter((n): n is string => typeof n === 'string').map((n) => n.slice(0, 80)).slice(0, 4)
+      : [];
+    return { ...(datos as InformeProducto), publicidad, nombresSitio };
   } catch {
     return null;
   }
