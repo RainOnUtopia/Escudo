@@ -21,6 +21,8 @@ interface Props {
   mensaje: AnalisisMensaje | null;
   totalEnlaces: number;
   consultando: boolean;
+  /** No se pudo consultar el servidor (sin conexión o servicio caído). */
+  sinListas: boolean;
   analizarCompra: (analisis: AnalisisEnlace) => void;
 }
 
@@ -69,7 +71,7 @@ const PASOS_TEXTO: Record<Veredicto, { titulo: string; texto?: string }[]> = {
   ],
 };
 
-export function Resultado({ ir, analisis: analisisEnlace, mensaje, totalEnlaces, consultando, analizarCompra }: Props) {
+export function Resultado({ ir, analisis: analisisEnlace, mensaje, totalEnlaces, consultando, sinListas, analizarCompra }: Props) {
   const soloTexto = !analisisEnlace;
   const analisis: AnalisisEnlace | null =
     analisisEnlace ??
@@ -106,6 +108,13 @@ export function Resultado({ ir, analisis: analisisEnlace, mensaje, totalEnlaces,
         <Escuchar
           texto={[textos.titulo, textos.resumen(graves), ...pasos[v].map((p) => p.titulo), ...analisis.senales.map((s) => s.titulo)].join('. ')}
         />
+      )}
+
+      {sinListas && !soloTexto && (
+        <p className="nota" role="status">
+          No hemos podido consultar las listas de webs peligrosas (puede que no haya conexión). Este resultado se basa
+          solo en la dirección del enlace.
+        </p>
       )}
 
       {pasos[v].length > 0 && (
@@ -183,7 +192,7 @@ export function Resultado({ ir, analisis: analisisEnlace, mensaje, totalEnlaces,
 
       {v !== 'verde' && (
         <button className="boton boton-peligro" onClick={() => ir('estafado')}>
-          {v === 'rojo' ? 'Ya pulsé o pagué: ayúdame' : 'Ya respondí: ayúdame'}
+          {soloTexto ? 'Ya respondí o pagué: ayúdame' : v === 'rojo' ? 'Ya pulsé o pagué: ayúdame' : 'Ya respondí: ayúdame'}
         </button>
       )}
       {v !== 'rojo' && !consultando && !soloTexto && (

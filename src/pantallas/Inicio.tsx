@@ -41,6 +41,9 @@ export function Inicio({ ir, letraGrande, cambiarLetra }: Props) {
         <IconoCirculoAlerta color="#fff" />
         Me han estafado
       </button>
+      <button type="button" className="enlace-discreto" onClick={() => ir('privacidad')}>
+        Tu privacidad
+      </button>
     </main>
   );
 }

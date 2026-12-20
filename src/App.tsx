@@ -12,6 +12,7 @@ import type { Pantalla } from './navegacion';
 import { Comprobar } from './pantallas/Comprobar';
 import { Estafado } from './pantallas/Estafado';
 import { Inicio } from './pantallas/Inicio';
+import { Privacidad } from './pantallas/Privacidad';
 import { Resultado } from './pantallas/Resultado';
 import { ResultadoCompra } from './pantallas/ResultadoCompra';
 
@@ -63,6 +64,7 @@ export default function App() {
   const [mensaje, setMensaje] = useState<AnalisisMensaje | null>(null);
   const [totalEnlaces, setTotalEnlaces] = useState(0);
   const [consultando, setConsultando] = useState(false);
+  const [sinListas, setSinListas] = useState(false);
   const [compraTienda, setCompraTienda] = useState<Tienda | undefined>(undefined);
   const [compraInforme, setCompraInforme] = useState<InformeProducto | null>(null);
   const [compraCargando, setCompraCargando] = useState(false);
@@ -112,6 +114,7 @@ export default function App() {
     const principal = masSospechoso(locales);
     setMensaje(textoMensaje);
     setTotalEnlaces(locales.length);
+    setSinListas(false);
     setAnalisis(conMensaje(principal, textoMensaje));
 
     // Un solo enlace sin peligro evidente y un texto sin trucos: se mira la web por si
@@ -127,13 +130,16 @@ export default function App() {
     // Segundo paso: listas de amenazas y antigüedad del dominio (si hay conexión).
     const id = ++consultaActual.current;
     setConsultando(true);
+    let fallos = 0;
     const combinados = await Promise.all(
       locales.map(async (local) => {
         const remoto = await consultarServidor(local.enlace);
+        if (!remoto) fallos++;
         return remoto ? combinarInforme(local, remoto) : local;
       }),
     );
     if (id !== consultaActual.current) return; // La persona ya comprobó otra cosa.
+    setSinListas(fallos > 0);
     setAnalisis(conMensaje(masSospechoso(combinados), textoMensaje));
     setConsultando(false);
   }
@@ -165,6 +171,7 @@ export default function App() {
       consultarProducto(local.enlace),
     ]);
     if (id !== consultaActual.current) return; // La persona ya comprobó otra cosa.
+    setSinListas(opciones.consultarListas && !remoto);
     setAnalisis(remoto ? combinarInforme(local, remoto) : local);
     setCompraInforme(informe);
     setCompraCargando(false);
@@ -186,6 +193,7 @@ export default function App() {
           mensaje={mensaje}
           totalEnlaces={totalEnlaces}
           consultando={consultando}
+          sinListas={sinListas}
           analizarCompra={(a) => void revisarEnlace(a, { forzarCompra: true, consultarListas: false })}
         />
       );
@@ -197,6 +205,8 @@ export default function App() {
       );
     case 'estafado':
       return <Estafado ir={ir} />;
+    case 'privacidad':
+      return <Privacidad ir={ir} />;
     default:
       return <Inicio ir={ir} letraGrande={letraGrande} cambiarLetra={() => setLetraGrande((g) => !g)} />;
   }
