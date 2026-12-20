@@ -162,3 +162,16 @@ describe('/api/condiciones', () => {
     expect((await r.json<ResultadoPaginaCondiciones>()).hallazgos).toEqual(['tienda-asia']);
   });
 });
+
+describe('plazos de entrega', () => {
+  it('usa el plazo de España si lo indica y no cuenta lo que tarda una devolución', () => {
+    const texto = `Estimated delivery times: Germany: 3–7 days. Spain: 5–9 days. Morocco: 13–17 days.
+    Return transit typically takes 14–30 days.`;
+    expect(analizarTextoCondiciones(texto, url('/shipping')).entregaDiasMax).toBe(9);
+  });
+
+  it('sin plazo de España, toma el mayor plazo de entrega', () => {
+    const texto = 'Envío: la entrega se realiza en 10-20 días hábiles. El reembolso tarda 5-30 días.';
+    expect(analizarTextoCondiciones(texto, url('/envios')).entregaDiasMax).toBe(20);
+  });
+});

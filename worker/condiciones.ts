@@ -240,13 +240,18 @@ function maximoDias(patrones: RegExp[], texto: string, grupoNumero: (m: RegExpMa
 
 /** Mayor plazo en días de los rangos «8-15 días» que aparecen en un contexto dado. */
 function maximoRango(texto: string, contexto: RegExp): number | null {
+  // Si hay un plazo específico para España, ese es el que importa.
+  const espana = texto.match(/(espana|spain|peninsula)[^\d\n]{0,30}(\d{1,2}) ?(-|a|to|–) ?(\d{1,2}) (dias|days|business days|dias habiles|dias laborables)/);
+  if (espana && contexto === RE.contextoEntrega) return Number(espana[4]) || null;
   let maximo: number | null = null;
   let vistos = 0;
   RE.rangoDias.lastIndex = 0;
   for (const m of texto.matchAll(RE.rangoDias)) {
-    if (++vistos > 40) break;
-    const alrededor = texto.slice(Math.max(0, m.index - 100), m.index);
-    if (!contexto.test(alrededor)) continue;
+    if (++vistos > 60) break;
+    const antes = texto.slice(Math.max(0, m.index - 100), m.index);
+    if (!contexto.test(antes)) continue;
+    // Lo que tarda una devolución o un reembolso no es el plazo de entrega.
+    if (/devoluc|return|reembols|refund/.test(texto.slice(Math.max(0, m.index - 60), m.index))) continue;
     const semanas = /seman|week/.test(m[4] ?? '');
     const hasta = Number(m[3]) * (semanas ? 7 : 1);
     if (hasta > 0 && hasta <= 120) maximo = Math.max(maximo ?? 0, hasta);
@@ -332,8 +337,10 @@ export async function analizarCondiciones(request: Request, fetcher: typeof fetc
     return json({ ...VACIO, leida: true, hallazgos: analizarMetaShopify(meta.html) });
   }
 
+  // Las redirecciones se siguen (muchas tiendas tienen sus textos legales en otro dominio),
+  // revisando cada salto igual que con la página del producto.
   const descarga = await descargarPagina(pagina, { fetcher, tiempoMs: 5000, maxBytes: 600_000 });
-  if (descarga.estado !== 'ok' || !mismaWeb(origen, descarga.url)) return json(VACIO);
+  if (descarga.estado !== 'ok') return json(VACIO);
   const resultado: ResultadoPaginaCondiciones = { leida: true, ...analizarTextoCondiciones(htmlATexto(descarga.html, 30_000), descarga.url) };
   return json(resultado);
 }
