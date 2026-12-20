@@ -40,6 +40,14 @@ No se usan OpenPhish (sus condiciones no permiten usar su lista para detección 
 
 Para no acusar a webs legítimas, de la lista se quitan las plataformas grandes (Google, Microsoft, SharePoint…), las webs oficiales y las administraciones. Una web antigua que aparece en la lista se marca con un aviso prudente («puede ser una web real que alguien atacó»), no como estafa. Si no hay conexión, la app sigue funcionando con la primera capa.
 
+## Documentación
+
+- [Estudio de caso](docs/estudio-de-caso.md): el proyecto explicado de principio a fin.
+- [Guía para probar la app con personas mayores](docs/guia-prueba-usuarios.md).
+- [Ajustes de seguridad en GitHub](docs/configuracion-github.md) y [cómo pasar a un dominio propio](docs/dominio-propio.md).
+- Borradores de [política de privacidad](docs/legal/politica-privacidad.md) y [aviso legal](docs/legal/aviso-legal.md) (pendientes de completar).
+- Estadísticas sin cookies (opcional): crea un sitio en Cloudflare → **Web Analytics** con la opción de instalación manual, copia el código (*token*) y añádelo como variable de compilación `VITE_CF_ANALYTICS_TOKEN` (Worker → Configuración → Compilaciones → Variables y secretos). Sin esa variable no se carga nada externo.
+
 ## Calidad y vigilancia
 
 - **Aciertos medidos** en cada cambio con una batería de 85 mensajes inventados: ver [docs/aciertos.md](docs/aciertos.md).
