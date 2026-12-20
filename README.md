@@ -14,8 +14,8 @@ Kit de ciberseguridad **gratuito** para que cualquier persona, sin conocimientos
 
 El comprobador combina dos capas:
 
-1. **Reglas en el móvil** (`src/lib/enlaces/`): suplantación de marcas españolas, imitaciones con letras cambiadas, enlaces acortados, direcciones numéricas, letras de otros alfabetos, descargas de apps, terminaciones de riesgo…
-2. **Consulta al servidor** (`worker/comprobar.ts`): Google Safe Browsing, URLhaus y la fecha de alta del dominio (RDAP). Si no hay conexión, la app sigue funcionando con la primera capa.
+1. **Reglas en el móvil** (`src/lib/enlaces/` y `src/lib/mensajes/`): suplantación de marcas y bancos españoles, imitaciones con letras cambiadas, letras de otros alfabetos (sin confundirlas con la ñ o las tildes), webs gratuitas y formularios, descargas de apps… y en el texto del mensaje: «Hola mamá», peticiones de códigos o datos de tarjeta, prisas, amenazas, premios, paquetes retenidos, multas, inversiones milagro.
+2. **Consulta al servidor** (`worker/comprobar.ts`): Google Safe Browsing, URLhaus, la fecha de alta del dominio (RDAP) y, si el enlace está acortado, adónde lleva de verdad. Si no hay conexión, la app sigue funcionando con la primera capa.
 
 ## Privacidad
 
@@ -23,6 +23,7 @@ El comprobador combina dos capas:
 - El servidor **no guarda ni registra** enlaces. Solo visita la página cuando se revisa una compra, sin cookies y sin los parámetros de seguimiento del enlace.
 - La IA solo copia datos de la página a un formato fijo; el semáforo lo deciden reglas fijas, nunca la IA.
 - Sin cuentas, sin anuncios, sin rastreadores. La tipografía se sirve desde la propia app.
+- La app incluye una pantalla «Tu privacidad» que lo explica en lenguaje sencillo.
 
 Más detalle en el [modelo de amenazas](docs/modelo-de-amenazas.md).
 
