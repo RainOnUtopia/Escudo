@@ -1,0 +1,167 @@
+import { calcularVeredicto } from '../enlaces/analizarEnlace';
+import { sinTildes } from '../enlaces/punycode';
+import type { Senal, Veredicto } from '../enlaces/tipos';
+
+/**
+ * Analiza el texto de un SMS, WhatsApp o correo buscando los trucos típicos de
+ * las estafas. Funciona en el propio móvil: el texto no se envía a ningún sitio.
+ *
+ * Son reglas sencillas y explicables. No pretenden entender el mensaje, sino
+ * reconocer las frases que se repiten en casi todos los engaños: prisa, miedo,
+ * premios, «hola mamá», y peticiones de dinero, códigos o datos.
+ */
+export interface AnalisisMensaje {
+  veredicto: Veredicto;
+  senales: Senal[];
+}
+
+interface Regla {
+  id: string;
+  gravedad: Senal['gravedad'];
+  titulo: string;
+  detalle: string;
+  /** Todas las condiciones deben cumplirse (sobre el texto en minúsculas y sin tildes). */
+  condiciones: RegExp[];
+}
+
+const REGLAS: Regla[] = [
+  {
+    id: 'familiar-numero-nuevo',
+    gravedad: 'alta',
+    titulo: 'Dice ser un familiar con un número nuevo',
+    detalle: 'Es el engaño del «Hola mamá». Llama al número de siempre de tu familiar antes de hacer nada.',
+    condiciones: [
+      /\b(hola|ola|holi|ei|hey)\s+(mama|papa|mami|papi|abuel[oa]|hij[oa]|tia|tio|mare|pare|iaia|avi)\b/,
+      /(numero nuevo|nuevo numero|nou numero|numero nou|movil nuevo|telefono nuevo|se me ha (roto|caido|mojado)|he perdido el movil|movil (roto|estropeado)|este es mi numero|guarda (este|mi) numero)/,
+    ],
+  },
+  {
+    id: 'pide-codigo',
+    gravedad: 'alta',
+    titulo: 'Te pide un código o una contraseña',
+    detalle: 'Nadie de confianza te pedirá un código que te llega por SMS. Con él pueden entrar en tu banco o tu WhatsApp.',
+    condiciones: [
+      /\b((re)?envia(r|rme|me|nos)?|manda(r|rme|me)?|dime|dinos|decirme|pasa(r|rme|me)|facilita(r|rnos|nos)?|indica(r|rnos|nos)?|introduc(e|ir)|confirma(r)?|compart(e|ir)|escrib(e|ir)|digues|envia'm|passa'm)\b[^.!?\n]{0,60}\b(codigo|codi|clave|pin|contrasena|contrasenya|password|sms que te|numero que te)\b/,
+    ],
+  },
+  {
+    id: 'pide-tarjeta',
+    gravedad: 'alta',
+    titulo: 'Pide los datos de tu tarjeta o tu banco',
+    detalle: 'Los bancos y organismos nunca piden por mensaje el número de la tarjeta, el CVV ni las claves.',
+    condiciones: [
+      /\b(numero de (la |tu )?tarjeta|datos (de (la |tu )?tarjeta|bancarios)|cvv|cvc|codigo de seguridad de|fecha de caducidad|dades bancaries|numero de (la |tu )?targeta|clave(s)? de acceso|firma digital|coordenadas)\b/,
+    ],
+  },
+  {
+    id: 'acceso-remoto',
+    gravedad: 'alta',
+    titulo: 'Quiere controlar tu móvil u ordenador',
+    detalle: 'Con estas apps un desconocido puede ver tu pantalla y entrar en tu banco. No las instales si te lo piden.',
+    condiciones: [/\b(anydesk|teamviewer|rustdesk|quick ?support|acceso remoto|control remoto|any desk)\b/],
+  },
+  {
+    id: 'pago-tarjeta-regalo',
+    gravedad: 'alta',
+    titulo: 'Pide pagar con tarjetas regalo',
+    detalle: 'Ninguna empresa ni organismo cobra con tarjetas regalo o recargas. Es una forma de pago típica de estafas.',
+    condiciones: [
+      /\b(tarjetas? regalo|tarjetas? de regalo|gift ?cards?|paysafecard|google play|itunes|apple gift|steam|neosurf|codigos? de recarga|targetes? regal)\b/,
+      /\b(compra|comprar|paga|pagar|pago|abona|abonar|envia|enviar|manda|mandar|foto|codigo)\b/,
+    ],
+  },
+  {
+    id: 'inversion-milagro',
+    gravedad: 'alta',
+    titulo: 'Promete ganar dinero fácil',
+    detalle: 'Nadie puede garantizar ganancias. Las «inversiones» con beneficios asegurados son siempre un engaño.',
+    condiciones: [
+      /\b(invierte|invertir|inversion|bitcoin|cripto|criptomoneda|trading|forex|rentabilidad|ganancias|beneficios|ingresos)\b/,
+      /\b(garantizad[oa]s?|asegurad[oa]s?|sin riesgo|diari[oa]s?|al dia|cada dia|semanal(es)?|\d+ ?% (al|cada|mensual|diario|semanal))\b/,
+    ],
+  },
+  {
+    id: 'pide-dinero',
+    gravedad: 'media',
+    titulo: 'Te pide dinero',
+    detalle: 'Si alguien te pide un Bizum o una transferencia por mensaje, confírmalo antes llamando tú a esa persona.',
+    condiciones: [
+      /\b(bizum|transferencia|ingresa|ingresar|ingreso|presta|prestame|dejame dinero|envia(me)? dinero|necesito dinero|necesito que me (pagues|hagas)|haz(me)? (un|el) pago|fes(-me)? un bizum)\b/,
+    ],
+  },
+  {
+    id: 'pago-envio',
+    gravedad: 'media',
+    titulo: 'Pide pagar algo para recibir un paquete',
+    detalle: 'Es el engaño del paquete retenido. Si esperas un envío, búscalo tú en la web oficial de la empresa.',
+    condiciones: [
+      /\b(paquete|envio|entrega|pedido|aduana|aduanas|repartidor|paquet|enviament|lliurament)\b/,
+      /(\b(paga|pagar|abona|abonar|tasa|tasas|coste|importe|gastos|pendiente de pago|pagament)\b|\d+[.,]\d{2} ?(€|eur)|€ ?\d)/,
+    ],
+  },
+  {
+    id: 'organismo',
+    gravedad: 'media',
+    titulo: 'Dice venir de un organismo público',
+    detalle: 'Hacienda, la DGT o la Seguridad Social no avisan de multas ni devoluciones con un enlace por SMS.',
+    condiciones: [
+      /\b(hacienda|agencia tributaria|aeat|dgt|trafico|seguridad social|policia|guardia civil|mossos|ministerio|juzgado|tribunal|tresoreria|agencia tributaria de catalunya|atc)\b/,
+      /\b(multa|sancion|deuda|devolucion|reembolso|reintegro|pagar|pago|abonar|embargo|citacion|denuncia|expediente)\b/,
+    ],
+  },
+  {
+    id: 'premio',
+    gravedad: 'media',
+    titulo: 'Habla de premios o regalos',
+    detalle: 'Si no has participado en nada, no puedes haber ganado. Los premios por sorpresa son un gancho.',
+    condiciones: [
+      /\b(has (sido )?(ganado|seleccionad[oa]|elegid[oa])|ganador|ganadora|premio|sorteo|regalo gratis|has guanyat|premi)\b/,
+    ],
+  },
+  {
+    id: 'amenaza',
+    gravedad: 'media',
+    titulo: 'Te asusta con bloqueos o sanciones',
+    detalle: 'Meter miedo es un truco para que actúes sin pensar. Comprueba la noticia por otra vía.',
+    condiciones: [
+      /\b(bloquead[oa]|bloqueo|suspendid[oa]|suspension|cancelad[oa]|desactivad[oa]|restringid[oa]|cargo no autorizado|compra no reconocida|acceso (no autorizado|sospechoso)|movimiento sospechoso|bloquejat|bloquejada|suspes[oa]?)\b/,
+    ],
+  },
+  {
+    id: 'prisa',
+    gravedad: 'media',
+    titulo: 'Te mete prisa',
+    detalle: 'Las empresas serias dan tiempo. Las prisas son para que no lo consultes con nadie.',
+    condiciones: [
+      /\b(urgente|urgent|inmediatamente|de inmediato|cuanto antes|hoy mismo|ultimo aviso|ultima oportunidad|en las proximas \d+ ?h|en \d+ ?(h|horas|minutos)|antes de las \d|\d+ ?h para|caduca|expira|ara mateix|avui mateix)\b/,
+    ],
+  },
+  {
+    id: 'trabajo-facil',
+    gravedad: 'media',
+    titulo: 'Ofrece un trabajo demasiado fácil',
+    detalle: 'Las ofertas que pagan mucho por dar «me gusta» o por trabajar desde el móvil suelen acabar pidiéndote dinero.',
+    condiciones: [
+      /\b(trabajo|empleo|oferta laboral|reclutador|recruiter|feina)\b/,
+      /\b(desde casa|desde el movil|al dia|por dia|diarios|me gusta|likes|resenas|sin experiencia|\d+ ?€ ?(al|por) dia)\b/,
+    ],
+  },
+];
+
+/** Analiza el texto de un mensaje. Si no hay texto que analizar, no da señales. */
+export function analizarMensaje(texto: string): AnalisisMensaje {
+  const normalizado = sinTildes(texto.toLowerCase()).replace(/\s+/g, ' ');
+  // Un enlace suelto (sin más texto) no es un mensaje.
+  const sinEnlaces = normalizado.replace(/\S*[a-z0-9-]+\.[a-z]{2,}\S*/g, ' ').trim();
+  if (sinEnlaces.split(' ').filter(Boolean).length < 3) return { veredicto: 'verde', senales: [] };
+
+  const senales: Senal[] = REGLAS.filter((regla) => regla.condiciones.every((c) => c.test(normalizado))).map(
+    ({ id, gravedad, titulo, detalle }) => ({ id: `mensaje-${id}`, gravedad, titulo, detalle }),
+  );
+
+  // Varias señales medias juntas (prisa + miedo + dinero…) son el patrón de casi
+  // todas las estafas: se trata como peligro claro.
+  const medias = senales.filter((s) => s.gravedad === 'media').length;
+  const veredicto: Veredicto = medias >= 3 ? 'rojo' : calcularVeredicto(senales, false);
+  return { veredicto, senales };
+}

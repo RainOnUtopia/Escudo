@@ -7,6 +7,7 @@ import { combinarInforme } from './lib/enlaces/combinarInforme';
 import { consultarServidor } from './lib/enlaces/consultarServidor';
 import { extraerEnlaces } from './lib/enlaces/extraerEnlaces';
 import type { AnalisisEnlace } from './lib/enlaces/tipos';
+import { analizarMensaje, type AnalisisMensaje } from './lib/mensajes/analizarMensaje';
 import type { Pantalla } from './navegacion';
 import { Comprobar } from './pantallas/Comprobar';
 import { Estafado } from './pantallas/Estafado';
@@ -36,6 +37,16 @@ function masSospechoso(lista: AnalisisEnlace[]): AnalisisEnlace | null {
   );
 }
 
+const GRAVEDAD = { alta: 0, media: 1, baja: 2 } as const;
+
+/** Añade al análisis del enlace lo que se ha visto en el texto del mensaje. */
+function conMensaje(analisis: AnalisisEnlace | null, mensaje: AnalisisMensaje): AnalisisEnlace | null {
+  if (!analisis || mensaje.senales.length === 0) return analisis;
+  const senales = [...mensaje.senales, ...analisis.senales].sort((a, b) => GRAVEDAD[a.gravedad] - GRAVEDAD[b.gravedad]);
+  const veredicto = ORDEN[mensaje.veredicto] < ORDEN[analisis.veredicto] ? mensaje.veredicto : analisis.veredicto;
+  return { ...analisis, senales, veredicto };
+}
+
 /** Texto recibido con «Compartir → Defens@» en Android. */
 function leerCompartido(): string {
   const params = new URLSearchParams(window.location.search);
@@ -49,6 +60,7 @@ export default function App() {
   const [pantalla, setPantalla] = useState<Pantalla>(compartido ? 'comprobar' : 'inicio');
   const [texto, setTexto] = useState(compartido);
   const [analisis, setAnalisis] = useState<AnalisisEnlace | null>(null);
+  const [mensaje, setMensaje] = useState<AnalisisMensaje | null>(null);
   const [totalEnlaces, setTotalEnlaces] = useState(0);
   const [consultando, setConsultando] = useState(false);
   const [compraTienda, setCompraTienda] = useState<Tienda | undefined>(undefined);
@@ -95,13 +107,16 @@ export default function App() {
       .map(analizarEnlace)
       .filter((a): a is AnalisisEnlace => a !== null);
 
+    // El texto se analiza en el propio móvil; no se envía a ningún servidor.
+    const textoMensaje = analizarMensaje(entrada);
     const principal = masSospechoso(locales);
+    setMensaje(textoMensaje);
     setTotalEnlaces(locales.length);
-    setAnalisis(principal);
+    setAnalisis(conMensaje(principal, textoMensaje));
 
-    // Un solo enlace sin peligro evidente: se mira la web por si es una tienda,
-    // sea conocida o no. Varios enlaces o uno peligroso: resultado directo.
-    if (principal && locales.length === 1 && principal.veredicto !== 'rojo') {
+    // Un solo enlace sin peligro evidente y un texto sin trucos: se mira la web por si
+    // es una tienda. Varios enlaces, uno peligroso o un texto sospechoso: resultado directo.
+    if (principal && locales.length === 1 && principal.veredicto !== 'rojo' && textoMensaje.senales.length === 0) {
       await revisarEnlace(principal, { forzarCompra: false, consultarListas: true });
       return;
     }
@@ -119,7 +134,7 @@ export default function App() {
       }),
     );
     if (id !== consultaActual.current) return; // La persona ya comprobó otra cosa.
-    setAnalisis(masSospechoso(combinados));
+    setAnalisis(conMensaje(masSospechoso(combinados), textoMensaje));
     setConsultando(false);
   }
 
@@ -168,6 +183,7 @@ export default function App() {
         <Resultado
           ir={ir}
           analisis={analisis}
+          mensaje={mensaje}
           totalEnlaces={totalEnlaces}
           consultando={consultando}
           analizarCompra={(a) => void revisarEnlace(a, { forzarCompra: true, consultarListas: false })}
