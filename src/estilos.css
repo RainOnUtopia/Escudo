@@ -170,3 +170,40 @@ p { margin: 0; }
 @media (prefers-reduced-motion: no-preference) {
   .boton, .accion-grande, .opcion { transition: background-color 0.15s ease; }
 }
+
+/* Compras */
+.bloque { display: flex; flex-direction: column; gap: 12px; }
+.lista-datos li { font-size: 1.125rem; }
+.lista-datos li::before { content: '•'; color: var(--azul); font-weight: 700; margin-right: 4px; }
+.desplegable {
+  background: var(--tarjeta); border: 1px solid var(--borde); border-radius: var(--radio);
+  padding: 4px 16px; font-size: 1.0625rem;
+}
+.desplegable summary {
+  min-height: 48px; display: flex; align-items: center; cursor: pointer;
+  font-weight: 700; color: var(--azul);
+}
+.desplegable[open] { padding-bottom: 16px; }
+.desplegable > * + * { margin-top: 10px; }
+
+/* Letra grande (botón «Aa») */
+html.letra-grande { font-size: 118.75%; }
+.boton-letra {
+  min-width: 48px; min-height: 48px; border-radius: 12px; border: 1px solid #cbd2de;
+  background: var(--tarjeta); font-weight: 700; font-size: 1.125rem; cursor: pointer;
+}
+.boton-letra[aria-pressed='true'] { background: var(--azul); color: #fff; border-color: var(--azul); }
+
+/* Enlace discreto en la portada (p. ej. «Tu privacidad»). Área táctil de 48 px. */
+.enlace-discreto {
+  align-self: center;
+  min-height: 48px;
+  padding: 8px 16px;
+  background: none;
+  border: none;
+  color: var(--azul);
+  font: inherit;
+  font-size: 1rem;
+  text-decoration: underline;
+  cursor: pointer;
+}

@@ -48,7 +48,7 @@ export function Comprobar({ ir, textoInicial, alComprobar }: Props) {
             id="entrada"
             value={texto}
             onChange={(e) => setTexto(e.target.value)}
-            placeholder="Por ejemplo: «Su paquete está retenido. Pague los gastos de envío aquí…»"
+            placeholder="Por ejemplo, un SMS que dice «Su paquete está retenido…» o el enlace de un producto que quieres comprar"
             aria-describedby={error ? 'error-entrada' : undefined}
             autoCapitalize="off"
             autoCorrect="off"
@@ -76,7 +76,7 @@ export function Comprobar({ ir, textoInicial, alComprobar }: Props) {
       <div className="aviso">
         <IconoCandado color="var(--verde)" />
         <p>
-          El mensaje se analiza en tu móvil y no se guarda. Solo los enlaces se contrastan con listas de webs peligrosas.
+          El mensaje se analiza en tu móvil y no se guarda. Solo los enlaces se envían para comprobarlos.
           No hace falta incluir tu nombre, DNI ni números de tarjeta.
         </p>
       </div>

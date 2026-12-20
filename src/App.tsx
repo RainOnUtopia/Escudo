@@ -1,14 +1,30 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { consultarProducto } from './lib/compras/consultarProducto';
+import { buscarTienda, type Tienda } from './lib/compras/tiendas';
+import type { InformeProducto } from './lib/compras/tipos';
 import { analizarEnlace } from './lib/enlaces/analizarEnlace';
 import { combinarInforme } from './lib/enlaces/combinarInforme';
 import { consultarServidor } from './lib/enlaces/consultarServidor';
 import { extraerEnlaces } from './lib/enlaces/extraerEnlaces';
 import type { AnalisisEnlace } from './lib/enlaces/tipos';
+import { analizarMensaje, type AnalisisMensaje } from './lib/mensajes/analizarMensaje';
 import type { Pantalla } from './navegacion';
 import { Comprobar } from './pantallas/Comprobar';
 import { Estafado } from './pantallas/Estafado';
 import { Inicio } from './pantallas/Inicio';
+import { Privacidad } from './pantallas/Privacidad';
 import { Resultado } from './pantallas/Resultado';
+import { ResultadoCompra } from './pantallas/ResultadoCompra';
+
+const CLAVE_LETRA = 'defensa:letra-grande';
+
+function leerLetraGrande(): boolean {
+  try {
+    return window.localStorage.getItem(CLAVE_LETRA) === '1';
+  } catch {
+    return false;
+  }
+}
 
 const MAX_ENLACES = 5;
 const ORDEN = { rojo: 0, ambar: 1, verde: 2 } as const;
@@ -20,6 +36,16 @@ function masSospechoso(lista: AnalisisEnlace[]): AnalisisEnlace | null {
       (a, b) => ORDEN[a.veredicto] - ORDEN[b.veredicto] || b.senales.length - a.senales.length,
     )[0] ?? null
   );
+}
+
+const GRAVEDAD = { alta: 0, media: 1, baja: 2 } as const;
+
+/** Añade al análisis del enlace lo que se ha visto en el texto del mensaje. */
+function conMensaje(analisis: AnalisisEnlace | null, mensaje: AnalisisMensaje): AnalisisEnlace | null {
+  if (!analisis || mensaje.senales.length === 0) return analisis;
+  const senales = [...mensaje.senales, ...analisis.senales].sort((a, b) => GRAVEDAD[a.gravedad] - GRAVEDAD[b.gravedad]);
+  const veredicto = ORDEN[mensaje.veredicto] < ORDEN[analisis.veredicto] ? mensaje.veredicto : analisis.veredicto;
+  return { ...analisis, senales, veredicto };
 }
 
 /** Texto recibido con «Compartir → Defens@» en Android. */
@@ -35,9 +61,25 @@ export default function App() {
   const [pantalla, setPantalla] = useState<Pantalla>(compartido ? 'comprobar' : 'inicio');
   const [texto, setTexto] = useState(compartido);
   const [analisis, setAnalisis] = useState<AnalisisEnlace | null>(null);
+  const [mensaje, setMensaje] = useState<AnalisisMensaje | null>(null);
   const [totalEnlaces, setTotalEnlaces] = useState(0);
   const [consultando, setConsultando] = useState(false);
+  const [sinListas, setSinListas] = useState(false);
+  const [compraTienda, setCompraTienda] = useState<Tienda | undefined>(undefined);
+  const [compraInforme, setCompraInforme] = useState<InformeProducto | null>(null);
+  const [compraCargando, setCompraCargando] = useState(false);
+  const [letraGrande, setLetraGrande] = useState(leerLetraGrande);
   const consultaActual = useRef(0);
+
+  // Tamaño de letra elegido con el botón «Aa» (se recuerda en este móvil).
+  useEffect(() => {
+    document.documentElement.classList.toggle('letra-grande', letraGrande);
+    try {
+      window.localStorage.setItem(CLAVE_LETRA, letraGrande ? '1' : '0');
+    } catch {
+      // Sin almacenamiento disponible: el cambio dura hasta cerrar la app.
+    }
+  }, [letraGrande]);
 
   const ir = useCallback((destino: Pantalla) => {
     window.history.pushState({ pantalla: destino }, '');
@@ -67,33 +109,105 @@ export default function App() {
       .map(analizarEnlace)
       .filter((a): a is AnalisisEnlace => a !== null);
 
+    // El texto se analiza en el propio móvil; no se envía a ningún servidor.
+    const textoMensaje = analizarMensaje(entrada);
+    const principal = masSospechoso(locales);
+    setMensaje(textoMensaje);
     setTotalEnlaces(locales.length);
-    setAnalisis(masSospechoso(locales));
+    setSinListas(false);
+    setAnalisis(conMensaje(principal, textoMensaje));
+
+    // Un solo enlace sin peligro evidente y un texto sin trucos: se mira la web por si
+    // es una tienda. Varios enlaces, uno peligroso o un texto sospechoso: resultado directo.
+    if (principal && locales.length === 1 && principal.veredicto !== 'rojo' && textoMensaje.senales.length === 0) {
+      await revisarEnlace(principal, { forzarCompra: false, consultarListas: true });
+      return;
+    }
+
     ir('resultado');
     if (locales.length === 0) return;
 
     // Segundo paso: listas de amenazas y antigüedad del dominio (si hay conexión).
     const id = ++consultaActual.current;
     setConsultando(true);
+    let fallos = 0;
     const combinados = await Promise.all(
       locales.map(async (local) => {
         const remoto = await consultarServidor(local.enlace);
+        if (!remoto) fallos++;
         return remoto ? combinarInforme(local, remoto) : local;
       }),
     );
     if (id !== consultaActual.current) return; // La persona ya comprobó otra cosa.
-    setAnalisis(masSospechoso(combinados));
+    setSinListas(fallos > 0);
+    setAnalisis(conMensaje(masSospechoso(combinados), textoMensaje));
     setConsultando(false);
+  }
+
+  /** Cambia de pantalla sin añadir un paso al botón «atrás» (para no volver a la de carga). */
+  function sustituirPantalla(destino: Pantalla) {
+    window.history.replaceState({ pantalla: destino }, '');
+    setPantalla(destino);
+  }
+
+  /**
+   * Revisa un enlace: listas de webs peligrosas y lectura de la página a la vez.
+   * Si la página es de una tienda (cualquiera), muestra la revisión de compra; si no,
+   * el resultado del enlace. `forzarCompra`: la persona ha dicho que va a comprar.
+   * `consultarListas` es false cuando el enlace ya pasó por las listas.
+   */
+  async function revisarEnlace(local: AnalisisEnlace, opciones: { forzarCompra: boolean; consultarListas: boolean }) {
+    const id = ++consultaActual.current;
+    const tienda = buscarTienda(local.dominio);
+    setAnalisis(local);
+    setCompraTienda(tienda);
+    setCompraInforme(null);
+    setCompraCargando(true);
+    setConsultando(false);
+    ir('compra');
+
+    const [remoto, informe] = await Promise.all([
+      opciones.consultarListas ? consultarServidor(local.enlace) : Promise.resolve(null),
+      consultarProducto(local.enlace),
+    ]);
+    if (id !== consultaActual.current) return; // La persona ya comprobó otra cosa.
+    setSinListas(opciones.consultarListas && !remoto);
+    setAnalisis(remoto ? combinarInforme(local, remoto) : local);
+    setCompraInforme(informe);
+    setCompraCargando(false);
+
+    const paginaDeTienda = informe?.estadoPagina === 'leida';
+    // Tienda conocida cuya página no se pudo leer: se muestra igualmente su ficha.
+    const tiendaSinLeer = tienda !== undefined && informe?.estadoPagina !== 'no_es_tienda' && informe?.estadoPagina !== 'no_valida';
+    if (!opciones.forzarCompra && !paginaDeTienda && !tiendaSinLeer) sustituirPantalla('resultado');
   }
 
   switch (pantalla) {
     case 'comprobar':
       return <Comprobar ir={ir} textoInicial={texto} alComprobar={comprobar} />;
     case 'resultado':
-      return <Resultado ir={ir} analisis={analisis} totalEnlaces={totalEnlaces} consultando={consultando} />;
+      return (
+        <Resultado
+          ir={ir}
+          analisis={analisis}
+          mensaje={mensaje}
+          totalEnlaces={totalEnlaces}
+          consultando={consultando}
+          sinListas={sinListas}
+          analizarCompra={(a) => void revisarEnlace(a, { forzarCompra: true, consultarListas: false })}
+        />
+      );
+    case 'compra':
+      return analisis ? (
+        <ResultadoCompra ir={ir} enlace={analisis} tienda={compraTienda} informe={compraInforme} cargando={compraCargando} />
+      ) : (
+        <Inicio ir={ir} letraGrande={letraGrande} cambiarLetra={() => setLetraGrande((g) => !g)} />
+      );
     case 'estafado':
       return <Estafado ir={ir} />;
+    case 'privacidad':
+      return <Privacidad ir={ir} />;
     default:
-      return <Inicio ir={ir} />;
+      return <Inicio ir={ir} letraGrande={letraGrande} cambiarLetra={() => setLetraGrande((g) => !g)} />;
   }
 }

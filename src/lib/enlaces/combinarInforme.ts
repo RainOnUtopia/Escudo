@@ -1,4 +1,4 @@
-import { calcularVeredicto } from './analizarEnlace';
+import { analizarEnlace, calcularVeredicto } from './analizarEnlace';
 import type { AnalisisEnlace, InformeRemoto, Senal } from './tipos';
 
 const DIA_MS = 24 * 60 * 60 * 1000;
@@ -12,8 +12,24 @@ export function combinarInforme(
   remoto: InformeRemoto,
   ahora: Date = new Date(),
 ): AnalisisEnlace {
-  const senales: Senal[] = [...local.senales];
-  const comprobaciones = [...local.comprobaciones];
+  let senales: Senal[] = [...local.senales];
+  let comprobaciones = [...local.comprobaciones];
+  let destino: string | undefined;
+
+  // Enlace acortado cuyo destino conocemos: se analiza el destino con las mismas
+  // reglas y deja de ser «un enlace que no se sabe adónde lleva».
+  const analisisDestino = remoto.destino ? analizarEnlace(remoto.destino) : null;
+  if (analisisDestino) {
+    destino = analisisDestino.enlace;
+    const vistas = new Set<string>();
+    senales = [...senales.filter((s) => s.id !== 'acortador'), ...analisisDestino.senales].filter((s) =>
+      vistas.has(s.id) ? false : (vistas.add(s.id), true),
+    );
+    comprobaciones = [
+      { id: 'destino', texto: `Es un enlace acortado. Hemos mirado adónde lleva: ${analisisDestino.servidor}.` },
+      ...analisisDestino.comprobaciones,
+    ];
+  }
   const esOficial = comprobaciones.some((c) => c.id === 'oficial');
 
   if (remoto.safeBrowsing === 'peligroso') {
@@ -77,6 +93,7 @@ export function combinarInforme(
 
   return {
     ...local,
+    ...(destino ? { destino } : {}),
     senales: ordenadas,
     comprobaciones,
     veredicto: calcularVeredicto(ordenadas, esOficial),

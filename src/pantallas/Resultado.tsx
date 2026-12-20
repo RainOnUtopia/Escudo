@@ -1,4 +1,5 @@
 import type { AnalisisEnlace, Veredicto } from '../lib/enlaces/tipos';
+import type { AnalisisMensaje } from '../lib/mensajes/analizarMensaje';
 import {
   IconoAviso,
   IconoCheck,
@@ -9,13 +10,20 @@ import {
   IconoInfo,
   IconoVolver,
 } from '../componentes/Iconos';
+import { Escuchar } from '../componentes/Escuchar';
+import { IconoCarrito } from '../componentes/Iconos';
 import type { Navegar } from '../navegacion';
 
 interface Props {
   ir: Navegar;
   analisis: AnalisisEnlace | null;
+  /** Señales encontradas en el texto del mensaje (ya incluidas en `analisis` si hay enlace). */
+  mensaje: AnalisisMensaje | null;
   totalEnlaces: number;
   consultando: boolean;
+  /** No se pudo consultar el servidor (sin conexión o servicio caído). */
+  sinListas: boolean;
+  analizarCompra: (analisis: AnalisisEnlace) => void;
 }
 
 const TEXTOS: Record<Veredicto, { etiqueta: string; titulo: string; resumen: (n: number) => string }> = {
@@ -53,8 +61,25 @@ const PASOS: Record<Veredicto, { titulo: string; texto?: string }[]> = {
   verde: [],
 };
 
-export function Resultado({ ir, analisis, totalEnlaces, consultando }: Props) {
+/** Pasos cuando solo hay texto (sin enlace que pulsar). */
+const PASOS_TEXTO: Record<Veredicto, { titulo: string; texto?: string }[]> = {
+  ...PASOS,
+  rojo: [
+    { titulo: 'No respondas ni hagas lo que te pide' },
+    { titulo: 'Borra el mensaje' },
+    { titulo: 'Bloquea al remitente' },
+  ],
+};
+
+export function Resultado({ ir, analisis: analisisEnlace, mensaje, totalEnlaces, consultando, sinListas, analizarCompra }: Props) {
+  const soloTexto = !analisisEnlace;
+  const analisis: AnalisisEnlace | null =
+    analisisEnlace ??
+    (mensaje && mensaje.senales.length > 0
+      ? { enlace: '', servidor: '', dominio: '', veredicto: mensaje.veredicto, senales: mensaje.senales, comprobaciones: [] }
+      : null);
   if (!analisis) return <SinEnlace ir={ir} />;
+  const pasos = soloTexto ? PASOS_TEXTO : PASOS;
 
   const v = analisis.veredicto;
   const textos = TEXTOS[v];
@@ -75,17 +100,28 @@ export function Resultado({ ir, analisis, totalEnlaces, consultando }: Props) {
         <p>{textos.resumen(graves)}</p>
       </section>
 
-      {consultando && (
+      {consultando ? (
         <p className="cargando" role="status">
           Consultando listas de webs peligrosas…
         </p>
+      ) : (
+        <Escuchar
+          texto={[textos.titulo, textos.resumen(graves), ...pasos[v].map((p) => p.titulo), ...analisis.senales.map((s) => s.titulo)].join('. ')}
+        />
       )}
 
-      {PASOS[v].length > 0 && (
+      {sinListas && !soloTexto && (
+        <p className="nota" role="status">
+          No hemos podido consultar las listas de webs peligrosas (puede que no haya conexión). Este resultado se basa
+          solo en la dirección del enlace.
+        </p>
+      )}
+
+      {pasos[v].length > 0 && (
         <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <h2>Qué hacer ahora</h2>
           <ol className="pasos">
-            {PASOS[v].map((paso, i) => (
+            {pasos[v].map((paso, i) => (
               <li className="paso" key={paso.titulo}>
                 <span className="numero" aria-hidden="true">{i + 1}</span>
                 <div>
@@ -139,16 +175,29 @@ export function Resultado({ ir, analisis, totalEnlaces, consultando }: Props) {
         </div>
       )}
 
-      <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <h2 className="nota" style={{ fontSize: '0.95rem', fontWeight: 700 }}>
-          Enlace analizado{totalEnlaces > 1 ? ` (el más sospechoso de ${totalEnlaces})` : ''}
-        </h2>
-        <p className="enlace-analizado">{analisis.enlace}</p>
-      </section>
+      {!soloTexto && (
+        <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <h2 className="nota" style={{ fontSize: '0.95rem', fontWeight: 700 }}>
+            Enlace analizado{totalEnlaces > 1 ? ` (el más sospechoso de ${totalEnlaces})` : ''}
+          </h2>
+          <p className="enlace-analizado">{analisis.enlace}</p>
+          {analisis.destino && (
+            <>
+              <p className="nota">Lleva a:</p>
+              <p className="enlace-analizado">{analisis.destino}</p>
+            </>
+          )}
+        </section>
+      )}
 
       {v !== 'verde' && (
         <button className="boton boton-peligro" onClick={() => ir('estafado')}>
-          {v === 'rojo' ? 'Ya pulsé o pagué: ayúdame' : 'Ya respondí: ayúdame'}
+          {soloTexto ? 'Ya respondí o pagué: ayúdame' : v === 'rojo' ? 'Ya pulsé o pagué: ayúdame' : 'Ya respondí: ayúdame'}
+        </button>
+      )}
+      {v !== 'rojo' && !consultando && !soloTexto && (
+        <button className="boton boton-secundario" onClick={() => analizarCompra(analisis)}>
+          <IconoCarrito color="var(--azul)" /> Voy a comprar aquí: revisar la compra
         </button>
       )}
       {v === 'verde' && (
@@ -182,21 +231,21 @@ function SinEnlace({ ir }: { ir: Navegar }) {
       </button>
       <section className="veredicto veredicto-neutro">
         <span className="etiqueta">
-          <IconoInfo tamano={32} color="#fff" /> Sin enlaces
+          <IconoInfo tamano={32} color="#fff" /> Sin señales claras
         </span>
-        <h1 tabIndex={-1}>No hemos encontrado ningún enlace</h1>
-        <p>Por ahora Defens@ revisa los enlaces. Pronto podrá analizar también el texto de los mensajes.</p>
+        <h1 tabIndex={-1}>No vemos trucos conocidos</h1>
+        <p>No hay enlaces y el texto no tiene las frases típicas de las estafas. Aun así, revisa estos puntos.</p>
       </section>
       <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <h2>Mientras tanto, desconfía si el mensaje…</h2>
+        <h2>Desconfía si el mensaje…</h2>
         <ul className="lista-motivos">
           <li><IconoExclamacion tamano={20} color="var(--ambar)" /><span>Te mete prisa o te amenaza con multas o bloqueos.</span></li>
           <li><IconoExclamacion tamano={20} color="var(--ambar)" /><span>Te pide dinero, códigos, contraseñas o datos de tu tarjeta.</span></li>
           <li><IconoExclamacion tamano={20} color="var(--ambar)" /><span>Dice ser un familiar con un número nuevo y te pide un favor urgente.</span></li>
         </ul>
       </section>
-      <button className="boton boton-principal empujar-abajo" onClick={() => ir('comprobar')}>
-        Volver a intentarlo
+      <button className="boton boton-principal empujar-abajo" onClick={() => ir('inicio')}>
+        Listo
       </button>
     </main>
   );

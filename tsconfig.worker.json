@@ -5,12 +5,12 @@
     "lib": ["ES2023"],
     "module": "ESNext",
     "moduleResolution": "bundler",
-    "types": ["@cloudflare/workers-types"],
+    "types": ["@cloudflare/workers-types", "node"],
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "skipLibCheck": true,
     "noEmit": true,
     "isolatedModules": true
   },
-  "include": ["worker"]
+  "include": ["worker", "src/lib/compras/tipos.ts", "src/lib/enlaces/listas.ts", "tests/worker"]
 }

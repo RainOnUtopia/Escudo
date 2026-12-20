@@ -3,11 +3,14 @@ import type { AnalisisEnlace, Comprobacion, Senal, Veredicto } from './tipos';
 import {
   ACORTADORES,
   EXTENSIONES_PELIGROSAS,
+  FORMULARIOS,
+  HOSTING_GRATUITO,
   MARCAS,
   PALABRAS_SENSIBLES,
   TERMINACIONES_RIESGO,
   type Marca,
 } from './listas';
+import { esAlfabetoHabitual, nombreLegible, sinTildes } from './punycode';
 
 /**
  * Analiza un enlace solo con reglas locales: no hace ninguna petición de red.
@@ -22,8 +25,12 @@ export function analizarEnlace(entrada: string): AnalisisEnlace | null {
   const servidor = url.hostname.toLowerCase().replace(/\.$/, '');
   const datos = parse(servidor);
   const dominio = datos.domain ?? '';
-  const nombreDominio = datos.domainWithoutSuffix ?? '';
   const terminacion = datos.publicSuffix ?? '';
+  // Nombre tal como lo ve una persona («españa» en vez de «xn--espaa-rta»), sin tildes
+  // para compararlo con las marcas («corréos» → «correos»).
+  const legible = nombreLegible(servidor);
+  const servidorComparable = sinTildes(legible ?? servidor);
+  const nombreDominio = sinTildes(nombreLegible(datos.domainWithoutSuffix ?? '') ?? datos.domainWithoutSuffix ?? '');
 
   // 1. Dirección numérica (IP) en lugar de un nombre.
   if (datos.isIp || /^\[.*\]$/.test(url.hostname)) {
@@ -46,7 +53,8 @@ export function analizarEnlace(entrada: string): AnalisisEnlace | null {
   }
 
   // 3. Letras de otros alfabetos que imitan a las nuestras (punycode).
-  if (servidor.split('.').some((parte) => parte.startsWith('xn--'))) {
+  // Una ñ o una tilde es normal; letras cirílicas o griegas que parecen latinas, no.
+  if (servidor.split('.').some((parte) => parte.startsWith('xn--')) && (!legible || !esAlfabetoHabitual(legible))) {
     senales.push({
       id: 'alfabeto',
       gravedad: 'alta',
@@ -89,7 +97,7 @@ export function analizarEnlace(entrada: string): AnalisisEnlace | null {
   if (oficial) {
     comprobaciones.push({ id: 'oficial', texto: `Es la web oficial de ${oficial.nombre}.` });
   } else if (dominio) {
-    const suplantada = buscarMarcaMencionada(servidor);
+    const suplantada = buscarMarcaMencionada(servidorComparable);
     const imitada = suplantada ? undefined : buscarMarcaImitada(nombreDominio);
     if (suplantada) {
       senales.push({
@@ -108,7 +116,25 @@ export function analizarEnlace(entrada: string): AnalisisEnlace | null {
     }
   }
 
-  // 7. Archivos que instalan programas.
+  // 7. Formularios en línea y webs gratuitas donde cualquiera publica en segundos.
+  const direccion = `${servidor}${url.pathname}`.toLowerCase();
+  if (FORMULARIOS.some((f) => direccion === f || direccion.startsWith(`${f}/`) || servidor === f || servidor.endsWith(`.${f}`))) {
+    senales.push({
+      id: 'formulario',
+      gravedad: 'media',
+      titulo: 'Es un formulario que cualquiera puede crear',
+      detalle: 'Ningún banco ni organismo te pedirá contraseñas, códigos o datos de tarjeta en un formulario así.',
+    });
+  } else if (HOSTING_GRATUITO.has(dominio) && servidor !== dominio && servidor !== `www.${dominio}`) {
+    senales.push({
+      id: 'web-gratuita',
+      gravedad: 'baja',
+      titulo: 'Está en un servicio de webs gratuitas',
+      detalle: 'Cualquiera puede crear ahí una web en minutos. Las empresas grandes suelen tener su propia dirección.',
+    });
+  }
+
+  // 8. Archivos que instalan programas.
   const ruta = url.pathname.toLowerCase();
   const extension = EXTENSIONES_PELIGROSAS.find((ext) => ruta.endsWith(ext));
   if (extension) {
@@ -120,7 +146,7 @@ export function analizarEnlace(entrada: string): AnalisisEnlace | null {
     });
   }
 
-  // 8. Señales débiles: solo cuentan si se juntan varias.
+  // 9. Señales débiles: solo cuentan si se juntan varias.
   if (TERMINACIONES_RIESGO.has(terminacion)) {
     senales.push({
       id: 'terminacion',
@@ -149,7 +175,9 @@ export function analizarEnlace(entrada: string): AnalisisEnlace | null {
     });
   }
 
-  const textoCompleto = `${servidor}${url.pathname}${url.search}`.toLowerCase();
+  // Solo el dominio y la ruta: los parámetros (?…) suelen llevar códigos aleatorios largos
+  // que pueden contener estas palabras por casualidad.
+  const textoCompleto = `${servidor}${url.pathname}`.toLowerCase();
   if (!oficial && PALABRAS_SENSIBLES.some((p) => textoCompleto.includes(p))) {
     senales.push({
       id: 'palabras',

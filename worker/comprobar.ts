@@ -8,6 +8,10 @@
  *   - Las claves de API viven en secretos de Cloudflare, nunca en el navegador.
  */
 import { parse } from 'tldts';
+import { HOSTING_GRATUITO } from '../src/lib/enlaces/listas';
+import { desacortar, esAcortador } from './desacortar';
+import { claveCliente, error, json, LimitePeticiones, leerPeticionJson, sha256 } from './http';
+import { consultarRdap } from './rdap';
 
 export interface EnvComprobar {
   SAFE_BROWSING_API_KEY?: string;
@@ -21,25 +25,31 @@ interface Informe {
   safeBrowsing: EstadoSafeBrowsing;
   urlhaus: EstadoUrlhaus;
   dominioCreado: string | null;
+  /** Si el enlace era acortado: adónde lleva de verdad. */
+  destino: string | null;
 }
 
 const TAMANO_MAXIMO = 4096;
 const TIEMPO_MAXIMO_MS = 4000;
 // Google no permite tratar una web como peligrosa con datos de más de 30 minutos.
 const CACHE_SEGUNDOS = 30 * 60;
+// 30 comprobaciones por minuto y persona: de sobra para un uso normal.
+const limite = new LimitePeticiones(30, 60_000);
 
-export async function comprobar(request: Request, env: EnvComprobar, ctx: ExecutionContext): Promise<Response> {
-  // Solo se aceptan peticiones de la propia app.
-  const origen = request.headers.get('Origin');
-  if (origen && origen !== new URL(request.url).origin) return error(403, 'origen no permitido');
-  if (!request.headers.get('Content-Type')?.includes('application/json')) return error(415, 'se espera JSON');
+export async function comprobar(
+  request: Request,
+  env: EnvComprobar,
+  ctx: Pick<ExecutionContext, 'waitUntil'>,
+  fetcher: typeof fetch = fetch,
+): Promise<Response> {
+  const espera = limite.comprobar(claveCliente(request));
+  if (espera > 0) return error(429, 'demasiadas peticiones', { 'Retry-After': String(espera) });
 
-  const cuerpo = await request.text();
-  if (cuerpo.length > TAMANO_MAXIMO) return error(413, 'petición demasiado grande');
+  const datos = await leerPeticionJson(request, TAMANO_MAXIMO);
+  if (datos instanceof Response) return datos;
 
   let enlace: URL;
   try {
-    const datos = JSON.parse(cuerpo) as { enlace?: unknown };
     if (typeof datos.enlace !== 'string' || datos.enlace.length > 2048) throw new Error();
     enlace = new URL(datos.enlace);
     if (enlace.protocol !== 'https:' && enlace.protocol !== 'http:') throw new Error();
@@ -51,20 +61,28 @@ export async function comprobar(request: Request, env: EnvComprobar, ctx: Execut
   // (En subdominios *.workers.dev la caché no tiene efecto; no rompe nada.)
   const huella = await sha256(enlace.href);
   const claveCache = new Request(`https://cache.defensa.invalid/${huella}`);
-  const cache = caches.default;
-  const guardado = await cache.match(claveCache);
-  if (guardado) return responder(await guardado.json<Informe>());
+  const cache = typeof caches !== 'undefined' ? caches.default : null;
+  const guardado = await cache?.match(claveCache);
+  if (guardado) return json(await guardado.json<Informe>());
 
-  const dominio = parse(enlace.hostname).domain;
+  // Enlace acortado: se pregunta al acortador adónde lleva y se revisa el destino.
+  const destino = esAcortador(enlace) ? await desacortar(enlace, { fetcher }) : null;
+  const revisar = destino ? new URL(destino) : enlace;
+
+  const dominio = parse(revisar.hostname).domain;
+  // En servicios de webs gratuitas (netlify.app, pages.dev…) la fecha de alta sería la del
+  // servicio, no la de la web: daría una falsa sensación de antigüedad. No se consulta.
+  const esHostingGratuito = dominio !== null && HOSTING_GRATUITO.has(dominio) && revisar.hostname !== dominio;
+  const direcciones = destino ? [enlace.href, destino] : [enlace.href];
   const [safeBrowsing, urlhaus, dominioCreado] = await Promise.all([
-    consultarSafeBrowsing(enlace.href, env.SAFE_BROWSING_API_KEY),
-    consultarUrlhaus(enlace.href, env.URLHAUS_AUTH_KEY),
-    dominio ? consultarRdap(dominio) : Promise.resolve(null),
+    consultarSafeBrowsing(direcciones, env.SAFE_BROWSING_API_KEY, fetcher),
+    consultarUrlhausVarias(direcciones, env.URLHAUS_AUTH_KEY, fetcher),
+    dominio && !esHostingGratuito && !esAcortador(revisar) ? consultarRdap(dominio) : Promise.resolve(null),
   ]);
 
-  const informe: Informe = { safeBrowsing, urlhaus, dominioCreado };
+  const informe: Informe = { safeBrowsing, urlhaus, dominioCreado, destino };
   const huboErrores = safeBrowsing === 'error' || urlhaus === 'error';
-  if (!huboErrores) {
+  if (!huboErrores && cache) {
     ctx.waitUntil(
       cache.put(
         claveCache,
@@ -74,22 +92,31 @@ export async function comprobar(request: Request, env: EnvComprobar, ctx: Execut
       ),
     );
   }
-  return responder(informe);
+  return json(informe);
 }
 
-async function consultarSafeBrowsing(url: string, clave?: string): Promise<EstadoSafeBrowsing> {
+/** URLhaus solo admite un enlace por consulta: se consultan todos y gana el peor. */
+async function consultarUrlhausVarias(urls: string[], clave: string | undefined, fetcher: typeof fetch): Promise<EstadoUrlhaus> {
+  const estados = await Promise.all(urls.map((url) => consultarUrlhaus(url, clave, fetcher)));
+  for (const estado of ['malware', 'error', 'no_configurado'] as const) {
+    if (estados.includes(estado)) return estado;
+  }
+  return 'limpio';
+}
+
+async function consultarSafeBrowsing(urls: string[], clave: string | undefined, fetcher: typeof fetch): Promise<EstadoSafeBrowsing> {
   if (!clave) return 'no_configurado';
   try {
-    const r = await fetch(`https://safebrowsing.googleapis.com/v4/threatMatches:find?key=${encodeURIComponent(clave)}`, {
+    const r = await fetcher(`https://safebrowsing.googleapis.com/v4/threatMatches:find?key=${encodeURIComponent(clave)}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        client: { clientId: 'defensa', clientVersion: '0.1.0' },
+        client: { clientId: 'defensa', clientVersion: '0.2.0' },
         threatInfo: {
           threatTypes: ['MALWARE', 'SOCIAL_ENGINEERING', 'UNWANTED_SOFTWARE', 'POTENTIALLY_HARMFUL_APPLICATION'],
           platformTypes: ['ANY_PLATFORM'],
           threatEntryTypes: ['URL'],
-          threatEntries: [{ url }],
+          threatEntries: urls.map((url) => ({ url })),
         },
       }),
       signal: AbortSignal.timeout(TIEMPO_MAXIMO_MS),
@@ -102,10 +129,10 @@ async function consultarSafeBrowsing(url: string, clave?: string): Promise<Estad
   }
 }
 
-async function consultarUrlhaus(url: string, clave?: string): Promise<EstadoUrlhaus> {
+async function consultarUrlhaus(url: string, clave: string | undefined, fetcher: typeof fetch): Promise<EstadoUrlhaus> {
   if (!clave) return 'no_configurado';
   try {
-    const r = await fetch('https://urlhaus-api.abuse.ch/v1/url/', {
+    const r = await fetcher('https://urlhaus-api.abuse.ch/v1/url/', {
       method: 'POST',
       headers: { 'Auth-Key': clave, 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ url }),
@@ -119,39 +146,4 @@ async function consultarUrlhaus(url: string, clave?: string): Promise<EstadoUrlh
   } catch {
     return 'error';
   }
-}
-
-/** Fecha de alta del dominio. rdap.org redirige al registro que corresponda. */
-async function consultarRdap(dominio: string): Promise<string | null> {
-  try {
-    const r = await fetch(`https://rdap.org/domain/${encodeURIComponent(dominio)}`, {
-      headers: { Accept: 'application/rdap+json' },
-      redirect: 'follow',
-      signal: AbortSignal.timeout(TIEMPO_MAXIMO_MS),
-    });
-    if (!r.ok) return null;
-    const datos = await r.json<{ events?: { eventAction?: string; eventDate?: string }[] }>();
-    const alta = datos.events?.find((e) => e.eventAction === 'registration')?.eventDate;
-    return alta && !Number.isNaN(Date.parse(alta)) ? new Date(alta).toISOString() : null;
-  } catch {
-    return null;
-  }
-}
-
-async function sha256(texto: string): Promise<string> {
-  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(texto));
-  return [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, '0')).join('');
-}
-
-function responder(informe: Informe): Response {
-  return new Response(JSON.stringify(informe), {
-    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
-  });
-}
-
-function error(estado: number, mensaje: string): Response {
-  return new Response(JSON.stringify({ error: mensaje }), {
-    status: estado,
-    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
-  });
 }

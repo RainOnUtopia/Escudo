@@ -1,0 +1,54 @@
+import { IconoVolver } from '../componentes/Iconos';
+import type { Navegar } from '../navegacion';
+
+/** Explicación corta y clara de qué datos se usan. */
+export function Privacidad({ ir }: { ir: Navegar }) {
+  return (
+    <main className="pantalla">
+      <button className="boton-volver" onClick={() => ir('inicio')}>
+        <IconoVolver /> Volver
+      </button>
+      <h1 tabIndex={-1}>Tu privacidad</h1>
+      <p className="subtitulo">Defens@ es gratis, no tiene anuncios y no necesita cuenta.</p>
+
+      <section className="bloque">
+        <h2>Qué se queda en tu móvil</h2>
+        <ul className="lista-datos">
+          <li>El texto de los mensajes que pegas. Se revisa en tu propio móvil y no se envía a ningún sitio.</li>
+          <li>Si eliges la letra grande, esa preferencia.</li>
+        </ul>
+      </section>
+
+      <section className="bloque">
+        <h2>Qué se envía para comprobarlo</h2>
+        <ul className="lista-datos">
+          <li>Solo los enlaces, sin el resto del mensaje.</li>
+          <li>
+            Se consultan en listas de webs peligrosas (Google Safe Browsing y URLhaus) y en el registro público de dominios.
+          </li>
+          <li>Si el enlace es de una tienda, nuestro servidor lee esa página para resumirte el envío, el precio y las formas de pago.</li>
+        </ul>
+      </section>
+
+      <section className="bloque">
+        <h2>Qué no hacemos</h2>
+        <ul className="lista-datos">
+          <li>No guardamos qué compruebas ni quién eres.</li>
+          <li>No usamos cookies ni herramientas de seguimiento.</li>
+          <li>No vendemos ni compartimos datos.</li>
+        </ul>
+      </section>
+
+      <p className="nota">
+        El código es abierto y cualquiera puede revisarlo:{' '}
+        <a href="https://github.com/RainOnUtopia/Escudo" target="_blank" rel="noopener noreferrer">
+          github.com/RainOnUtopia/Escudo
+        </a>
+        .
+      </p>
+      <button className="boton boton-principal empujar-abajo" onClick={() => ir('inicio')}>
+        Entendido
+      </button>
+    </main>
+  );
+}

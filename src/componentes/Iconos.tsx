@@ -108,3 +108,17 @@ export const IconoAprender = (p: Props) => (
     <path d="M7 8v5c0 1.7 2.2 3 5 3s5-1.3 5-3V8" />
   </Svg>
 );
+export const IconoAltavoz = (p: Props) => (
+  <Svg {...p}>
+    <path d="M4 9v6h4l5 4V5L8 9H4z" />
+    <path d="M16.5 8.5a5 5 0 0 1 0 7" />
+    <path d="M19 6a8.5 8.5 0 0 1 0 12" />
+  </Svg>
+);
+export const IconoCarrito = (p: Props) => (
+  <Svg {...p}>
+    <circle cx="9" cy="20" r="1.5" />
+    <circle cx="18" cy="20" r="1.5" />
+    <path d="M2 3h3l2.7 12.4a1 1 0 0 0 1 .8h9.6a1 1 0 0 0 1-.8L21 7H6" />
+  </Svg>
+);

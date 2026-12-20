@@ -1,0 +1,342 @@
+/**
+ * Lectura segura de la página de un producto.
+ *
+ * El servidor visita páginas que elige cualquier persona, así que todo aquí
+ * está pensado contra abusos: solo dominios públicos, redirecciones revisadas
+ * una a una, límites de tamaño y tiempo, y nada de cookies ni credenciales.
+ */
+import { parse } from 'tldts';
+import type { DatosCompra } from '../src/lib/compras/tipos';
+
+/** Parámetros de seguimiento que se quitan antes de visitar o guardar un enlace. */
+const SEGUIMIENTO = /^(utm_|gad_|gclid$|gclsrc$|gbraid$|wbraid$|dclid$|fbclid$|msclkid$|ttclid$|twclid$|igshid$|yclid$|mc_|_hs|_ga$|_gl$|spm$|scm$|gsattrs$|ref_?$|aff|clickid$|irclickid$)/i;
+
+/** Quita los parámetros de seguimiento y el fragmento (#…) de un enlace. */
+export function limpiarEnlace(url: URL): URL {
+  const limpio = new URL(url.href);
+  limpio.hash = '';
+  for (const clave of [...limpio.searchParams.keys()]) {
+    if (SEGUIMIENTO.test(clave)) limpio.searchParams.delete(clave);
+  }
+  return limpio;
+}
+
+/**
+ * ¿Es una dirección web pública a la que se puede ir sin riesgo?
+ * Bloquea IPs, nombres internos y puertos no estándar (protección SSRF).
+ */
+export function esDireccionPublica(url: URL): boolean {
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') return false;
+  if (url.username || url.password) return false;
+  if (url.port && url.port !== '443' && url.port !== '80') return false;
+  const datos = parse(url.hostname);
+  return Boolean(!datos.isIp && datos.domain && datos.isIcann);
+}
+
+export type ResultadoDescarga =
+  | { estado: 'ok'; html: string; url: URL }
+  | { estado: 'bloqueada' | 'no_valida' | 'error' };
+
+const MAX_REDIRECCIONES = 3;
+const MAX_BYTES = 2_000_000;
+
+/** Descarga el HTML de la página, siguiendo como mucho 3 redirecciones revisadas. */
+export async function descargarPagina(
+  inicial: URL,
+  opciones: { tiempoMs?: number; fetcher?: typeof fetch } = {},
+): Promise<ResultadoDescarga> {
+  const tiempoMs = opciones.tiempoMs ?? 7000;
+  const pedir = opciones.fetcher ?? fetch;
+  let actual = inicial;
+
+  for (let salto = 0; salto <= MAX_REDIRECCIONES; salto++) {
+    if (!esDireccionPublica(actual)) return { estado: 'no_valida' };
+    let respuesta: Response;
+    try {
+      respuesta = await pedir(actual.href, {
+        method: 'GET',
+        redirect: 'manual',
+        headers: {
+          // Nos identificamos con honestidad: no nos hacemos pasar por un navegador.
+          'User-Agent': 'Mozilla/5.0 (compatible; DefensaBot/0.2; +https://github.com/RainOnUtopia/Escudo)',
+          Accept: 'text/html,application/xhtml+xml',
+          'Accept-Language': 'es-ES,es;q=0.9',
+        },
+        signal: AbortSignal.timeout(tiempoMs),
+      });
+    } catch {
+      return { estado: 'error' };
+    }
+
+    if (respuesta.status >= 300 && respuesta.status < 400) {
+      const destino = respuesta.headers.get('Location');
+      if (!destino) return { estado: 'error' };
+      try {
+        actual = new URL(destino, actual);
+      } catch {
+        return { estado: 'no_valida' };
+      }
+      continue;
+    }
+
+    if (respuesta.status === 401 || respuesta.status === 403 || respuesta.status === 429) {
+      return { estado: 'bloqueada' };
+    }
+    if (!respuesta.ok) return { estado: 'error' };
+    if (!(respuesta.headers.get('Content-Type') ?? '').includes('html')) return { estado: 'no_valida' };
+
+    const html = await leerConLimite(respuesta, MAX_BYTES);
+    return html === null ? { estado: 'error' } : { estado: 'ok', html, url: actual };
+  }
+  return { estado: 'error' };
+}
+
+/** Lee el cuerpo como texto sin pasar de un número de bytes. */
+async function leerConLimite(respuesta: Response, maxBytes: number): Promise<string | null> {
+  if (!respuesta.body) return null;
+  const lector = respuesta.body.getReader();
+  const decodificador = new TextDecoder();
+  let texto = '';
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await lector.read();
+      if (done) break;
+      total += value.byteLength;
+      texto += decodificador.decode(value, { stream: true });
+      if (total >= maxBytes) {
+        await lector.cancel();
+        break;
+      }
+    }
+    return texto + decodificador.decode();
+  } catch {
+    return null;
+  }
+}
+
+/* ---------- Datos estructurados (schema.org en JSON-LD y etiquetas meta) ---------- */
+
+type Obj = Record<string, unknown>;
+
+/** Datos fiables que la propia tienda publica en formato estándar para buscadores. */
+export function extraerDatosEstructurados(html: string): Partial<DatosCompra> {
+  const resultado: Partial<DatosCompra> = {};
+  const producto = buscarProducto(html);
+
+  if (producto) {
+    const nombre = texto(producto.name);
+    if (nombre) resultado.producto = nombre;
+
+    const ofertas = lista(producto.offers);
+    const oferta = ofertas[0];
+    if (oferta) {
+      const precio = numero(oferta.price ?? oferta.lowPrice);
+      if (precio !== null) resultado.precio = precio;
+      const moneda = texto(oferta.priceCurrency);
+      if (moneda) resultado.moneda = moneda;
+      const vendedor = esObj(oferta.seller) ? texto(oferta.seller.name) : null;
+      if (vendedor) resultado.vendedor = vendedor;
+
+      const envio = lista(oferta.shippingDetails)[0];
+      if (envio) {
+        const coste = esObj(envio.shippingRate) ? numero(envio.shippingRate.value) : null;
+        if (coste !== null) resultado.gastosEnvio = coste;
+        const plazo = esObj(envio.deliveryTime) ? envio.deliveryTime : null;
+        if (plazo) {
+          const manipulado = esObj(plazo.handlingTime) ? plazo.handlingTime : {};
+          const transporte = esObj(plazo.transitTime) ? plazo.transitTime : {};
+          const min = (numero(manipulado.minValue) ?? 0) + (numero(transporte.minValue) ?? 0);
+          const max = (numero(manipulado.maxValue) ?? 0) + (numero(transporte.maxValue) ?? 0);
+          if (max > 0) {
+            resultado.entregaDiasMin = min || null;
+            resultado.entregaDiasMax = max;
+          }
+        }
+      }
+
+      const devolucion = esObj(oferta.hasMerchantReturnPolicy) ? oferta.hasMerchantReturnPolicy : null;
+      const dias = devolucion ? numero(devolucion.merchantReturnDays) : null;
+      if (dias !== null) resultado.devolucionDias = dias;
+    }
+
+    const nota = esObj(producto.aggregateRating) ? producto.aggregateRating : null;
+    if (nota) {
+      const valor = numero(nota.ratingValue);
+      const mejor = numero(nota.bestRating) ?? 5;
+      if (valor !== null && mejor > 0) resultado.notaProducto = Math.round((valor / mejor) * 5 * 10) / 10;
+      const cuantas = numero(nota.reviewCount) ?? numero(nota.ratingCount);
+      if (cuantas !== null) resultado.opinionesProducto = cuantas;
+    }
+  }
+
+  // Etiquetas meta (Open Graph y similares) como respaldo.
+  if (resultado.producto === undefined) {
+    const titulo = meta(html, 'og:title');
+    if (titulo) resultado.producto = titulo;
+  }
+  if (resultado.precio === undefined) {
+    const precio = numero(meta(html, 'product:price:amount') ?? meta(html, 'og:price:amount'));
+    if (precio !== null) resultado.precio = precio;
+  }
+  if (resultado.moneda === undefined) {
+    const moneda = meta(html, 'product:price:currency') ?? meta(html, 'og:price:currency');
+    if (moneda) resultado.moneda = moneda;
+  }
+
+  // Microdatos (itemprop), que usan muchas tiendas hechas con PrestaShop, Magento, etc.
+  if (resultado.precio === undefined) {
+    const precio = numero(itemprop(html, 'price') ?? itemprop(html, 'lowPrice'));
+    if (precio !== null) resultado.precio = precio;
+  }
+  if (resultado.moneda === undefined) {
+    const moneda = itemprop(html, 'priceCurrency');
+    if (moneda) resultado.moneda = moneda;
+  }
+  if (resultado.notaProducto === undefined) {
+    const nota = numero(itemprop(html, 'ratingValue'));
+    const mejor = numero(itemprop(html, 'bestRating')) ?? 5;
+    if (nota !== null && mejor > 0) resultado.notaProducto = Math.round((nota / mejor) * 5 * 10) / 10;
+  }
+  if (resultado.opinionesProducto === undefined) {
+    const cuantas = numero(itemprop(html, 'reviewCount') ?? itemprop(html, 'ratingCount'));
+    if (cuantas !== null) resultado.opinionesProducto = cuantas;
+  }
+  return resultado;
+}
+
+/** Valor de un microdato: su atributo content o, si no tiene, el texto que contiene. */
+function itemprop(html: string, nombre: string): string | null {
+  const etiqueta = html.match(new RegExp(`<[a-z]+[^>]*\\sitemprop=["']${nombre}["'][^>]*>([^<]*)`, 'i'));
+  if (!etiqueta) return null;
+  const contenido = etiqueta[0].match(/\scontent=["']([^"']*)["']/i)?.[1] ?? etiqueta[1] ?? '';
+  return decodificarEntidades(contenido).trim() || null;
+}
+
+const BOTON_COMPRA =
+  /(añadir|agregar|afegir) (al carrito|a la cesta|a la bolsa|a la cistella)|comprar (ahora|ya)|add to (cart|bag|basket)|buy (it )?now|finalizar (la )?compra|ir a la caja|checkout/i;
+const PRECIO = /(\d{1,3}([.,\s]\d{3})*[.,]\d{2}|\d+)\s?(€|eur\b)|€\s?\d/i;
+
+/**
+ * ¿Es la página de un producto o de una tienda? Así solo se gasta la IA cuando
+ * tiene sentido, sea cual sea la tienda (conocida o no).
+ */
+export function pareceTienda(html: string, estructurados: Partial<DatosCompra>): boolean {
+  if (estructurados.precio !== undefined || estructurados.opinionesProducto !== undefined) return true;
+  if (/product/i.test(meta(html, 'og:type') ?? '')) return true;
+  const texto = htmlATexto(html, 30000);
+  return BOTON_COMPRA.test(texto) && PRECIO.test(texto);
+}
+
+function buscarProducto(html: string): Obj | null {
+  const bloques = html.matchAll(/<script[^>]*type=["']?application\/ld\+json["']?[^>]*>([\s\S]*?)<\/script>/gi);
+  for (const bloque of bloques) {
+    let datos: unknown;
+    try {
+      datos = JSON.parse(decodificarEntidades(bloque[1] ?? '').trim());
+    } catch {
+      continue;
+    }
+    const encontrado = recorrer(datos, 0);
+    if (encontrado) return encontrado;
+  }
+  return null;
+}
+
+function recorrer(valor: unknown, profundidad: number): Obj | null {
+  if (profundidad > 6) return null;
+  if (Array.isArray(valor)) {
+    for (const elemento of valor) {
+      const r = recorrer(elemento, profundidad + 1);
+      if (r) return r;
+    }
+    return null;
+  }
+  if (!esObj(valor)) return null;
+  const tipo = valor['@type'];
+  const tipos = Array.isArray(tipo) ? tipo : [tipo];
+  if (tipos.some((t) => t === 'Product' || t === 'ProductGroup')) return valor;
+  for (const clave of ['@graph', 'mainEntity', 'itemListElement', 'item']) {
+    if (clave in valor) {
+      const r = recorrer(valor[clave], profundidad + 1);
+      if (r) return r;
+    }
+  }
+  return null;
+}
+
+function meta(html: string, nombre: string): string | null {
+  const escapado = nombre.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const patrones = [
+    new RegExp(`<meta[^>]+(?:property|name)=["']${escapado}["'][^>]*content=["']([^"']*)["']`, 'i'),
+    new RegExp(`<meta[^>]+content=["']([^"']*)["'][^>]*(?:property|name)=["']${escapado}["']`, 'i'),
+  ];
+  for (const patron of patrones) {
+    const m = html.match(patron);
+    if (m?.[1]) return decodificarEntidades(m[1]).trim() || null;
+  }
+  return null;
+}
+
+/* ---------- Texto visible ---------- */
+
+/** Convierte el HTML en texto plano legible, recortado a un máximo de caracteres. */
+export function htmlATexto(html: string, maxCaracteres = 9000): string {
+  const titulo = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? '';
+  const descripcion = meta(html, 'description') ?? meta(html, 'og:description') ?? '';
+
+  const cuerpo = html
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/<(script|style|noscript|svg|template|iframe|head)\b[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<\/?(br|p|div|li|ul|ol|h[1-6]|tr|td|th|section|article|nav|header|footer|main|aside|button|label|dd|dt)\b[^>]*>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ');
+
+  const lineas = decodificarEntidades(`${titulo}\n${descripcion}\n${cuerpo}`)
+    .split('\n')
+    .map((l) => l.replace(/\s+/g, ' ').trim())
+    .filter((l) => l.length > 1);
+
+  // Quita líneas repetidas (menús, pies de página…).
+  const vistas = new Set<string>();
+  const unicas = lineas.filter((l) => (vistas.has(l) ? false : (vistas.add(l), true)));
+  return unicas.join('\n').slice(0, maxCaracteres);
+}
+
+const ENTIDADES: Record<string, string> = {
+  amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', euro: '€',
+  aacute: 'á', eacute: 'é', iacute: 'í', oacute: 'ó', uacute: 'ú', ntilde: 'ñ',
+  Aacute: 'Á', Eacute: 'É', Iacute: 'Í', Oacute: 'Ó', Uacute: 'Ú', Ntilde: 'Ñ',
+  uuml: 'ü', ccedil: 'ç', iexcl: '¡', iquest: '¿', laquo: '«', raquo: '»', middot: '·',
+};
+
+export function decodificarEntidades(texto: string): string {
+  return texto.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (entera, codigo: string) => {
+    if (codigo[0] === '#') {
+      const n = codigo[1]?.toLowerCase() === 'x' ? parseInt(codigo.slice(2), 16) : parseInt(codigo.slice(1), 10);
+      return Number.isFinite(n) && n > 0 && n < 0x110000 ? String.fromCodePoint(n) : entera;
+    }
+    return ENTIDADES[codigo] ?? entera;
+  });
+}
+
+/* ---------- Pequeñas utilidades ---------- */
+
+function esObj(v: unknown): v is Obj {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+function lista(v: unknown): Obj[] {
+  return (Array.isArray(v) ? v : [v]).filter(esObj);
+}
+function texto(v: unknown): string | null {
+  return typeof v === 'string' && v.trim() ? decodificarEntidades(v).replace(/\s+/g, ' ').trim() : null;
+}
+export function numero(v: unknown): number | null {
+  if (typeof v === 'number') return Number.isFinite(v) ? v : null;
+  if (typeof v !== 'string') return null;
+  // Acepta «1.234,56», «1,234.56», «35,00 €»…
+  let limpio = v.replace(/[^\d.,-]/g, '');
+  if (/,\d{1,2}$/.test(limpio)) limpio = limpio.replace(/\./g, '').replace(',', '.');
+  else limpio = limpio.replace(/,/g, '');
+  const n = Number.parseFloat(limpio);
+  return Number.isFinite(n) ? n : null;
+}
