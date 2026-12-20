@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { evaluarCompra, frasesDatos } from '../src/lib/compras/evaluarCompra';
-import { buscarTienda, enlaceOpiniones, pareceProducto } from '../src/lib/compras/tiendas';
+import { buscarTienda, enlaceOpiniones } from '../src/lib/compras/tiendas';
 import type { DatosCompra } from '../src/lib/compras/tipos';
 import { analizarEnlace } from '../src/lib/enlaces/analizarEnlace';
 
@@ -24,9 +24,8 @@ describe('el caso de Joom', () => {
     expect(enlace.senales.map((s) => s.id)).not.toContain('palabras');
   });
 
-  it('se reconoce como tienda y como página de producto', () => {
+  it('se reconoce como tienda conocida', () => {
     expect(tienda?.nombre).toBe('Joom');
-    expect(pareceProducto(JOOM)).toBe(true);
   });
 
   it('sale en ámbar: varios vendedores, envío largo y casi sin opiniones', () => {
@@ -110,12 +109,6 @@ describe('tiendas', () => {
   it('reconoce Amazon por su dominio', () => {
     expect(buscarTienda('amazon.es')?.tipo).toBe('mixta');
     expect(buscarTienda('amazon-es.com')).toBeUndefined();
-  });
-
-  it('distingue páginas de producto', () => {
-    expect(pareceProducto('https://www.amazon.es/dp/B0ABC123')).toBe(true);
-    expect(pareceProducto('https://www.aliexpress.com/item/1005006.html')).toBe(true);
-    expect(pareceProducto('https://www.renfe.com/es/es')).toBe(false);
   });
 
   it('crea el enlace a las opiniones de Trustpilot', () => {

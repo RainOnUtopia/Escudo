@@ -7,7 +7,7 @@ Kit de ciberseguridad **gratuito** para que cualquier persona, sin conocimientos
 ## Qué hace ahora
 
 - **Comprobar algo sospechoso:** pegas un SMS, un WhatsApp, un correo o un enlace y recibes un semáforo (rojo, ámbar o verde), los motivos y qué hacer.
-- **Revisar una compra:** pegas el enlace de un producto y la app lee la página por ti: precio, plazo de entrega, formas de pago, vendedor y opiniones, explicados en frases sencillas, con consejos antes de pagar.
+- **Revisar una compra:** pegas el enlace de un producto de cualquier tienda (grande, pequeña o desconocida) y la app lee la página por ti: precio, plazo de entrega, formas de pago, vendedor y opiniones, explicados en frases sencillas, con consejos antes de pagar. Si la web no es una tienda, se muestra el resultado normal del enlace y no se usa la IA.
 - **Accesible:** botón «Escuchar el resultado» (voz del propio móvil) y botón «Aa» para agrandar la letra.
 - **Me han estafado:** pasos ordenados según lo ocurrido y contacto con el 017 de INCIBE.
 - Se instala en el móvil como una app (PWA) y funciona sin conexión con las reglas locales.

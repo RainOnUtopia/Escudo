@@ -9,7 +9,7 @@
  */
 import type { InformeProducto } from '../src/lib/compras/tipos';
 import { combinarDatos, pedirDatosIA, type ServicioIA } from './ia';
-import { descargarPagina, esDireccionPublica, extraerDatosEstructurados, htmlATexto, limpiarEnlace } from './pagina';
+import { descargarPagina, esDireccionPublica, extraerDatosEstructurados, htmlATexto, limpiarEnlace, pareceTienda } from './pagina';
 
 export interface EnvProducto {
   AI?: ServicioIA;
@@ -48,6 +48,14 @@ export async function analizarProducto(
   if (pagina.estado !== 'ok') return responder({ estadoPagina: pagina.estado, estadoIA: 'no_usada', datos: null });
 
   const estructurados = extraerDatosEstructurados(pagina.html);
+
+  // Si no es una tienda (una noticia, un banco, una web pública…), no se gasta la IA.
+  if (!pareceTienda(pagina.html, estructurados)) {
+    const informe: InformeProducto = { estadoPagina: 'no_es_tienda', estadoIA: 'no_usada', datos: null };
+    if (cache) ctx.waitUntil(cache.put(claveCache, new Response(JSON.stringify(informe), { headers: { 'Cache-Control': `max-age=${CACHE_SEGUNDOS}` } })));
+    return responder(informe);
+  }
+
   let estadoIA: InformeProducto['estadoIA'] = 'no_configurada';
   let datosIA = null;
   if (env.AI) {

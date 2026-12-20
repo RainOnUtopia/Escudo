@@ -183,7 +183,49 @@ export function extraerDatosEstructurados(html: string): Partial<DatosCompra> {
     const moneda = meta(html, 'product:price:currency') ?? meta(html, 'og:price:currency');
     if (moneda) resultado.moneda = moneda;
   }
+
+  // Microdatos (itemprop), que usan muchas tiendas hechas con PrestaShop, Magento, etc.
+  if (resultado.precio === undefined) {
+    const precio = numero(itemprop(html, 'price') ?? itemprop(html, 'lowPrice'));
+    if (precio !== null) resultado.precio = precio;
+  }
+  if (resultado.moneda === undefined) {
+    const moneda = itemprop(html, 'priceCurrency');
+    if (moneda) resultado.moneda = moneda;
+  }
+  if (resultado.notaProducto === undefined) {
+    const nota = numero(itemprop(html, 'ratingValue'));
+    const mejor = numero(itemprop(html, 'bestRating')) ?? 5;
+    if (nota !== null && mejor > 0) resultado.notaProducto = Math.round((nota / mejor) * 5 * 10) / 10;
+  }
+  if (resultado.opinionesProducto === undefined) {
+    const cuantas = numero(itemprop(html, 'reviewCount') ?? itemprop(html, 'ratingCount'));
+    if (cuantas !== null) resultado.opinionesProducto = cuantas;
+  }
   return resultado;
+}
+
+/** Valor de un microdato: su atributo content o, si no tiene, el texto que contiene. */
+function itemprop(html: string, nombre: string): string | null {
+  const etiqueta = html.match(new RegExp(`<[a-z]+[^>]*\\sitemprop=["']${nombre}["'][^>]*>([^<]*)`, 'i'));
+  if (!etiqueta) return null;
+  const contenido = etiqueta[0].match(/\scontent=["']([^"']*)["']/i)?.[1] ?? etiqueta[1] ?? '';
+  return decodificarEntidades(contenido).trim() || null;
+}
+
+const BOTON_COMPRA =
+  /(añadir|agregar|afegir) (al carrito|a la cesta|a la bolsa|a la cistella)|comprar (ahora|ya)|add to (cart|bag|basket)|buy (it )?now|finalizar (la )?compra|ir a la caja|checkout/i;
+const PRECIO = /(\d{1,3}([.,\s]\d{3})*[.,]\d{2}|\d+)\s?(€|eur\b)|€\s?\d/i;
+
+/**
+ * ¿Es la página de un producto o de una tienda? Así solo se gasta la IA cuando
+ * tiene sentido, sea cual sea la tienda (conocida o no).
+ */
+export function pareceTienda(html: string, estructurados: Partial<DatosCompra>): boolean {
+  if (estructurados.precio !== undefined || estructurados.opinionesProducto !== undefined) return true;
+  if (/product/i.test(meta(html, 'og:type') ?? '')) return true;
+  const texto = htmlATexto(html, 30000);
+  return BOTON_COMPRA.test(texto) && PRECIO.test(texto);
 }
 
 function buscarProducto(html: string): Obj | null {

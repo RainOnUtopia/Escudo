@@ -110,13 +110,3 @@ export function buscarTienda(dominio: string): Tienda | undefined {
 export function enlaceOpiniones(dominio: string): string {
   return `https://es.trustpilot.com/review/${encodeURIComponent(dominio)}`;
 }
-
-/** ¿Parece la página de un producto? (para analizar la compra sin que nadie lo pida). */
-export function pareceProducto(enlace: string): boolean {
-  try {
-    const url = new URL(enlace);
-    return /\/(products?|productos?|item|items|dp|gp\/product|p|articulo|art|goods|-p-\d+)(\/|-|$)|\.html?$/i.test(url.pathname);
-  } catch {
-    return false;
-  }
-}

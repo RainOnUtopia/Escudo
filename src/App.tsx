@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { consultarProducto } from './lib/compras/consultarProducto';
-import { buscarTienda, pareceProducto, type Tienda } from './lib/compras/tiendas';
+import { buscarTienda, type Tienda } from './lib/compras/tiendas';
 import type { InformeProducto } from './lib/compras/tipos';
 import { analizarEnlace } from './lib/enlaces/analizarEnlace';
 import { combinarInforme } from './lib/enlaces/combinarInforme';
@@ -99,14 +99,10 @@ export default function App() {
     setTotalEnlaces(locales.length);
     setAnalisis(principal);
 
-    // Un solo enlace de tienda o de producto: se revisa como compra sin preguntar.
-    const esCompra =
-      principal !== null &&
-      locales.length === 1 &&
-      principal.veredicto !== 'rojo' &&
-      (buscarTienda(principal.dominio) !== undefined || pareceProducto(principal.enlace));
-    if (principal && esCompra) {
-      await revisarCompra(principal, true);
+    // Un solo enlace sin peligro evidente: se mira la web por si es una tienda,
+    // sea conocida o no. Varios enlaces o uno peligroso: resultado directo.
+    if (principal && locales.length === 1 && principal.veredicto !== 'rojo') {
+      await revisarEnlace(principal, { forzarCompra: false, consultarListas: true });
       return;
     }
 
@@ -127,28 +123,41 @@ export default function App() {
     setConsultando(false);
   }
 
+  /** Cambia de pantalla sin añadir un paso al botón «atrás» (para no volver a la de carga). */
+  function sustituirPantalla(destino: Pantalla) {
+    window.history.replaceState({ pantalla: destino }, '');
+    setPantalla(destino);
+  }
+
   /**
-   * Revisa un enlace como compra: listas de amenazas (si aún no se hizo) y lectura
-   * de la página del producto, a la vez. `consultarListas` es false cuando el enlace
-   * ya pasó por las listas en la pantalla de resultado.
+   * Revisa un enlace: listas de webs peligrosas y lectura de la página a la vez.
+   * Si la página es de una tienda (cualquiera), muestra la revisión de compra; si no,
+   * el resultado del enlace. `forzarCompra`: la persona ha dicho que va a comprar.
+   * `consultarListas` es false cuando el enlace ya pasó por las listas.
    */
-  async function revisarCompra(local: AnalisisEnlace, consultarListas: boolean) {
+  async function revisarEnlace(local: AnalisisEnlace, opciones: { forzarCompra: boolean; consultarListas: boolean }) {
     const id = ++consultaActual.current;
+    const tienda = buscarTienda(local.dominio);
     setAnalisis(local);
-    setCompraTienda(buscarTienda(local.dominio));
+    setCompraTienda(tienda);
     setCompraInforme(null);
     setCompraCargando(true);
     setConsultando(false);
     ir('compra');
 
     const [remoto, informe] = await Promise.all([
-      consultarListas ? consultarServidor(local.enlace) : Promise.resolve(null),
+      opciones.consultarListas ? consultarServidor(local.enlace) : Promise.resolve(null),
       consultarProducto(local.enlace),
     ]);
-    if (id !== consultaActual.current) return;
+    if (id !== consultaActual.current) return; // La persona ya comprobó otra cosa.
     setAnalisis(remoto ? combinarInforme(local, remoto) : local);
     setCompraInforme(informe);
     setCompraCargando(false);
+
+    const paginaDeTienda = informe?.estadoPagina === 'leida';
+    // Tienda conocida cuya página no se pudo leer: se muestra igualmente su ficha.
+    const tiendaSinLeer = tienda !== undefined && informe?.estadoPagina !== 'no_es_tienda' && informe?.estadoPagina !== 'no_valida';
+    if (!opciones.forzarCompra && !paginaDeTienda && !tiendaSinLeer) sustituirPantalla('resultado');
   }
 
   switch (pantalla) {
@@ -161,7 +170,7 @@ export default function App() {
           analisis={analisis}
           totalEnlaces={totalEnlaces}
           consultando={consultando}
-          analizarCompra={(a) => void revisarCompra(a, false)}
+          analizarCompra={(a) => void revisarEnlace(a, { forzarCompra: true, consultarListas: false })}
         />
       );
     case 'compra':

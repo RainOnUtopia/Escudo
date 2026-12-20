@@ -49,7 +49,8 @@ export interface DatosCompra {
 
 /** Respuesta de POST /api/producto. */
 export interface InformeProducto {
-  estadoPagina: 'leida' | 'bloqueada' | 'no_valida' | 'error';
+  /** «no_es_tienda»: la página se leyó, pero no parece de un producto ni de una tienda. */
+  estadoPagina: 'leida' | 'no_es_tienda' | 'bloqueada' | 'no_valida' | 'error';
   estadoIA: 'ok' | 'no_disponible' | 'no_configurada' | 'no_usada';
   datos: DatosCompra | null;
 }

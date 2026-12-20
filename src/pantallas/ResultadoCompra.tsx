@@ -1,12 +1,12 @@
 import { Escuchar } from '../componentes/Escuchar';
 import {
   IconoAviso,
-  IconoCarrito,
   IconoCheck,
   IconoCirculoAlerta,
   IconoCruz,
   IconoEscudo,
   IconoExclamacion,
+  IconoLupa,
   IconoVolver,
 } from '../componentes/Iconos';
 import { evaluarCompra } from '../lib/compras/evaluarCompra';
@@ -54,10 +54,10 @@ export function ResultadoCompra({ ir, enlace, tienda, informe, cargando }: Props
         </button>
         <section className="veredicto veredicto-neutro" role="status">
           <span className="etiqueta">
-            <IconoCarrito tamano={32} color="#fff" /> Analizando la compra
+            <IconoLupa tamano={32} color="#fff" /> Revisando
           </span>
-          <h1 tabIndex={-1}>Leyendo la página del producto…</h1>
-          <p>Tardamos unos segundos. No cierres esta pantalla.</p>
+          <h1 tabIndex={-1}>Estamos mirando esta web…</h1>
+          <p>Si es una tienda, leemos también el producto. Tardamos unos segundos.</p>
         </section>
       </main>
     );
@@ -206,6 +206,7 @@ function mensajeSinDatos(informe: InformeProducto | null): string {
   const mira = 'Mira tú en la página el precio, cuánto tarda el envío y cómo se paga.';
   if (!informe) return `No hemos podido conectar para leer la página. ${mira}`;
   if (informe.estadoPagina === 'bloqueada') return `Esta tienda no deja que leamos su página. ${mira}`;
+  if (informe.estadoPagina === 'no_es_tienda') return `Esta página no parece la de un producto. Abre el producto concreto y vuelve a comprobar su enlace, o ${mira.charAt(0).toLowerCase()}${mira.slice(1)}`;
   if (informe.estadoIA === 'no_disponible') return `Hoy no podemos leer más páginas: se ha agotado el límite diario gratuito. ${mira}`;
   return `No hemos podido leer los datos de esta página. ${mira}`;
 }

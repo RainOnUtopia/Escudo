@@ -8,6 +8,7 @@ import {
   htmlATexto,
   limpiarEnlace,
   numero,
+  pareceTienda,
 } from '../../worker/pagina';
 import { analizarProducto } from '../../worker/producto';
 import { consultarRdap, olvidarListaRdap } from '../../worker/rdap';
@@ -311,5 +312,81 @@ describe('consultarRdap', () => {
     olvidarListaRdap();
     const fetcher = vi.fn(async (url: string) => (url.includes('iana.org') ? Response.json(LISTA) : new Response('', { status: 404 })));
     expect(await consultarRdap('correos.es', fetcher as unknown as typeof fetch)).toBeNull();
+  });
+});
+
+describe('pareceTienda: funciona con cualquier tienda, no solo con las conocidas', () => {
+  const casos: [string, string, boolean][] = [
+    [
+      'Shopify (datos estándar y og:type)',
+      '<meta property="og:type" content="product"><script type="application/ld+json">{"@type":"Product","name":"Taza","offers":{"price":"12.00","priceCurrency":"EUR"}}</script>',
+      true,
+    ],
+    [
+      'WooCommerce (producto dentro de @graph)',
+      '<script type="application/ld+json">{"@graph":[{"@type":"WebPage"},{"@type":"Product","name":"Vela","offers":[{"@type":"Offer","price":"9.50"}]}]}</script>',
+      true,
+    ],
+    [
+      'PrestaShop (microdatos)',
+      '<div itemscope itemtype="https://schema.org/Product"><h1 itemprop="name">Bolso</h1><span itemprop="price" content="45.90">45,90 €</span><meta itemprop="priceCurrency" content="EUR"></div>',
+      true,
+    ],
+    [
+      'tienda hecha a mano (solo texto)',
+      '<h1>Jabón artesanal de lavanda</h1><p>Precio: 6,50 €</p><button>Añadir al carrito</button>',
+      true,
+    ],
+    ['tienda en catalán', '<p>Preu: 12,00 €</p><button>Afegir a la cistella</button>', true],
+    ['noticia que menciona euros', '<h1>El Gobierno aprueba una ayuda de 200 €</h1><p>La medida entra en vigor…</p>', false],
+    ['web pública sin precios', '<h1>Cita previa</h1><p>Seleccione su provincia</p>', false],
+  ];
+
+  it.each(casos)('%s', (_nombre, html, esperado) => {
+    expect(pareceTienda(html, extraerDatosEstructurados(html))).toBe(esperado);
+  });
+
+  it('lee los microdatos de PrestaShop', () => {
+    const html =
+      '<span itemprop="price" content="45.90">45,90 €</span><meta itemprop="priceCurrency" content="EUR"><span itemprop="ratingValue">3.8</span><span itemprop="reviewCount">27</span>';
+    expect(extraerDatosEstructurados(html)).toMatchObject({ precio: 45.9, moneda: 'EUR', notaProducto: 3.8, opinionesProducto: 27 });
+  });
+
+  it('no gasta la IA si la página no es de una tienda', async () => {
+    const run = vi.fn();
+    const fetcher = vi.fn(async () => respuestaHtml('<h1>Noticias</h1><p>Hoy llueve en Barcelona</p>'));
+    const r = await analizarProducto(
+      new Request('https://escudo.ejemplo.dev/api/producto', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enlace: 'https://www.periodico-ejemplo.es/noticia/123' }),
+      }),
+      { AI: { run } },
+      { waitUntil: () => {} },
+      fetcher as unknown as typeof fetch,
+    );
+    expect((await r.json<InformeProducto>()).estadoPagina).toBe('no_es_tienda');
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it('una tienda pequeña desconocida sí se analiza con la IA', async () => {
+    const run = vi.fn(async () => ({ response: { precio: 6.5, formas_pago: ['bizum'] } }));
+    const fetcher = vi.fn(async () =>
+      respuestaHtml('<h1>Jabón artesanal</h1><p>Precio: 6,50 €</p><p>Pago solo por Bizum</p><button>Añadir al carrito</button>'),
+    );
+    const r = await analizarProducto(
+      new Request('https://escudo.ejemplo.dev/api/producto', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enlace: 'https://jabones-de-maria.es/lavanda' }),
+      }),
+      { AI: { run } },
+      { waitUntil: () => {} },
+      fetcher as unknown as typeof fetch,
+    );
+    const informe = await r.json<InformeProducto>();
+    expect(informe.estadoPagina).toBe('leida');
+    expect(informe.datos?.formasPago).toEqual(['bizum']);
+    expect(run).toHaveBeenCalledTimes(1);
   });
 });
