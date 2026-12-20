@@ -1,8 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import type { InformeProducto } from '../../src/lib/compras/tipos';
-import type { ServicioIA } from '../../worker/ia';
-import { analizarProducto, analizarTextoProducto, olvidarMemoriaProductos } from '../../worker/producto';
+import { analizarProducto, olvidarMemoriaProductos } from '../../worker/producto';
 import { detectarPublicidad, textoParaPublicidad } from '../../worker/publicidad';
 
 // Páginas inventadas que imitan la estructura de anuncios engañosos reales.
@@ -45,7 +44,7 @@ describe('detectarPublicidad', () => {
   });
 });
 
-describe('/api/producto y /api/producto-texto', () => {
+describe('/api/producto', () => {
   const ctx = { waitUntil: () => {} };
   let ip = 0;
   const pedir = (ruta: string, cuerpo: unknown) =>
@@ -64,18 +63,4 @@ describe('/api/producto y /api/producto-texto', () => {
     expect(informe.publicidad).toContain('publirreportaje');
   });
 
-  it('analiza el texto de una captura con la IA', async () => {
-    const ia: ServicioIA = { run: async () => ({ response: { opiniones_producto: 1, precio: 12 } }) };
-    const texto = 'Lámpara solar 12,00 € · 1 opinión · Envío en 15-25 días · Tiempo limitado';
-    const r = await analizarTextoProducto(pedir('/api/producto-texto', { texto }), { AI: ia });
-    const informe = await r.json<InformeProducto>();
-    expect(informe.estadoPagina).toBe('leida');
-    expect(informe.datos?.opinionesProducto).toBe(1);
-    expect(informe.publicidad).toContain('urgencia');
-  });
-
-  it('rechaza textos vacíos', async () => {
-    const r = await analizarTextoProducto(pedir('/api/producto-texto', { texto: ' ' }), {});
-    expect(r.status).toBe(400);
-  });
 });

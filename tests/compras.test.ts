@@ -70,6 +70,38 @@ describe('el caso de Joom', () => {
   });
 });
 
+describe('condiciones de la tienda', () => {
+  const enlace = analizarEnlace('https://tienda-ejemplo.com/producto')!;
+  const base = { estadoPagina: 'leida' as const, paginasCondiciones: ['https://tienda-ejemplo.com/devoluciones'] };
+
+  it('rojo si no aceptan devoluciones', () => {
+    const r = evaluarCompra(enlace, datos({ formasPago: ['tarjeta'] }), undefined, {
+      ...base,
+      condiciones: { leidas: 1, hallazgos: ['sin-devoluciones'], devolucionDias: null, entregaDiasMax: null },
+    });
+    expect(r.veredicto).toBe('rojo');
+    expect(r.senales[0]!.titulo).toBe('No aceptan devoluciones');
+  });
+
+  it('rojo con tienda de reventa y empresa sin identificar', () => {
+    const r = evaluarCompra(enlace, datos({ formasPago: ['tarjeta'] }), undefined, {
+      ...base,
+      tecnicas: ['dropshipping'],
+      condiciones: { leidas: 2, hallazgos: ['sin-empresa', 'envio-desde-asia'], devolucionDias: 30, entregaDiasMax: 25 },
+    });
+    expect(r.veredicto).toBe('rojo');
+    expect(r.senales.map((s) => s.id)).toEqual(
+      expect.arrayContaining(['tecnica-dropshipping', 'condiciones-sin-empresa', 'condiciones-envio-desde-asia']),
+    );
+  });
+
+  it('avisa si una tienda desconocida no enlaza ninguna condición', () => {
+    const r = evaluarCompra(enlace, datos({ formasPago: ['tarjeta'] }), undefined, { estadoPagina: 'leida', paginasCondiciones: [] });
+    expect(r.senales.map((s) => s.id)).toContain('sin-condiciones');
+    expect(r.veredicto).not.toBe('verde');
+  });
+});
+
 describe('anuncios engañosos', () => {
   it('rojo si la página reconoce que es un publirreportaje', () => {
     const enlace = analizarEnlace('https://lp.ratgeber-gadgets.com/fgu-adv-es-v9?rtkcid=6aee&rtkcmpid=6ae8')!;
@@ -125,8 +157,20 @@ describe('reglas de compra', () => {
     expect(r.senales.map((s) => s.id)).toContain('nota-producto-baja');
   });
 
-  it('una tienda desconocida sin más señales no se marca como peligrosa', () => {
-    expect(evaluarCompra(tiendaDesconocida, datos({ formasPago: ['tarjeta'] }), undefined).veredicto).toBe('verde');
+  it('una tienda desconocida sin garantías confirmadas no sale en verde', () => {
+    const r = evaluarCompra(tiendaDesconocida, datos({ formasPago: ['tarjeta'] }), undefined);
+    expect(r.veredicto).toBe('ambar');
+    expect(r.senales.map((s) => s.id)).toContain('sin-garantias');
+  });
+
+  it('una tienda desconocida con devoluciones y empresa identificada sí sale en verde', () => {
+    const r = evaluarCompra(tiendaDesconocida, datos({ formasPago: ['tarjeta'] }), undefined, {
+      estadoPagina: 'leida',
+      paginasCondiciones: ['https://zapateria-lopez.com/devoluciones'],
+      condiciones: { leidas: 2, hallazgos: ['devolucion-ok', 'empresa-ok', 'envio-europa'], devolucionDias: 30, entregaDiasMax: 3 },
+    });
+    expect(r.veredicto).toBe('verde');
+    expect(r.comprobaciones.map((c) => c.texto)).toContain('Sus condiciones permiten devolverlo en 30 días.');
   });
 
   it('las señales graves del enlace mandan sobre todo lo demás', () => {

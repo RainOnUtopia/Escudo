@@ -5,11 +5,6 @@ export async function consultarProducto(enlace: string, tiempoMaximoMs = 25000):
   return pedir('/api/producto', { enlace }, tiempoMaximoMs);
 }
 
-/** Envía el texto leído de una captura de la página del producto. */
-export async function consultarTextoProducto(texto: string, tiempoMaximoMs = 25000): Promise<InformeProducto | null> {
-  return pedir('/api/producto-texto', { texto: texto.slice(0, 9000) }, tiempoMaximoMs);
-}
-
 async function pedir(ruta: string, cuerpo: unknown, tiempoMaximoMs: number): Promise<InformeProducto | null> {
   try {
     const respuesta = await fetch(ruta, {

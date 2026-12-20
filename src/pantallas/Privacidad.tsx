@@ -15,7 +15,7 @@ export function Privacidad({ ir }: { ir: Navegar }) {
         <h2>Qué se queda en tu móvil</h2>
         <ul className="lista-datos">
           <li>El texto de los mensajes que pegas. Se revisa en tu propio móvil y no se envía a ningún sitio.</li>
-          <li>Las capturas de pantalla que eliges: se leen en tu propio móvil y la imagen no se envía.</li>
+          <li>Las capturas de pantalla que eliges: se leen en tu propio móvil y no se envían.</li>
           <li>Cuando pides ayuda a alguien de confianza, el mensaje lo envías tú, con tu WhatsApp o tu correo.</li>
           <li>Si eliges la letra grande, esa preferencia.</li>
         </ul>
@@ -36,10 +36,9 @@ export function Privacidad({ ir }: { ir: Navegar }) {
             En los casos dudosos se pregunta a VirusTotal, pero solo el nombre de la web (por ejemplo, «tienda-ejemplo.com»),
             nunca el enlace completo.
           </li>
-          <li>Si el enlace es de una tienda, nuestro servidor lee esa página para resumirte el envío, el precio y las formas de pago.</li>
           <li>
-            Si una tienda no deja leer su página y nos envías una captura del producto, solo se envía el texto leído (nunca la
-            imagen) para revisarlo. No se guarda.
+            Si el enlace es de una tienda, nuestro servidor lee esa página y sus condiciones (envíos, devoluciones, aviso legal) para
+            resumirte el envío, el precio, las formas de pago y las garantías.
           </li>
         </ul>
       </section>

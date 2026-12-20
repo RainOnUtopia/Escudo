@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { consultarCondiciones } from './lib/compras/condiciones';
 import { consultarProducto } from './lib/compras/consultarProducto';
 import { buscarTienda, type Tienda } from './lib/compras/tiendas';
-import type { InformeProducto } from './lib/compras/tipos';
+import type { InformeCondiciones, InformeProducto } from './lib/compras/tipos';
 import { analizarEnlace } from './lib/enlaces/analizarEnlace';
 import { combinarInforme } from './lib/enlaces/combinarInforme';
 import { consultarServidor } from './lib/enlaces/consultarServidor';
@@ -69,6 +70,7 @@ export default function App() {
   const [guiaAbierta, setGuiaAbierta] = useState<string | undefined>(undefined);
   const [compraTienda, setCompraTienda] = useState<Tienda | undefined>(undefined);
   const [compraInforme, setCompraInforme] = useState<InformeProducto | null>(null);
+  const [compraCondiciones, setCompraCondiciones] = useState<InformeCondiciones | null>(null);
   const [compraCargando, setCompraCargando] = useState(false);
   const [letraGrande, setLetraGrande] = useState(leerLetraGrande);
   const consultaActual = useRef(0);
@@ -175,6 +177,7 @@ export default function App() {
     setAnalisis(local);
     setCompraTienda(tienda);
     setCompraInforme(null);
+    setCompraCondiciones(null);
     setCompraCargando(true);
     setConsultando(false);
     if (opciones.sustituir) sustituirPantalla('compra');
@@ -185,13 +188,20 @@ export default function App() {
       consultarProducto(local.enlace),
     ]);
     if (id !== consultaActual.current) return; // La persona ya comprobó otra cosa.
-    if (opciones.consultarListas) setSinListas(!remoto);
-    setAnalisis(remoto ? combinarInforme(local, remoto) : local);
-    setCompraInforme(informe);
-    setCompraCargando(false);
 
     // Las páginas de anuncio (aunque no vendan directamente) también se revisan como compra.
     const paginaDeTienda = informe?.estadoPagina === 'leida' || (informe?.publicidad?.length ?? 0) > 0;
+    // Si es una tienda, se leen también sus condiciones antes de dar el resultado
+    // (así el semáforo no cambia delante de la persona).
+    const condiciones = paginaDeTienda && informe ? await consultarCondiciones(informe) : null;
+    if (id !== consultaActual.current) return;
+
+    if (opciones.consultarListas) setSinListas(!remoto);
+    setAnalisis(remoto ? combinarInforme(local, remoto) : local);
+    setCompraInforme(informe);
+    setCompraCondiciones(condiciones);
+    setCompraCargando(false);
+
     // Tienda conocida cuya página no se pudo leer: se muestra igualmente su ficha.
     const tiendaSinLeer = tienda !== undefined && informe?.estadoPagina !== 'no_es_tienda' && informe?.estadoPagina !== 'no_valida';
     if (!opciones.forzarCompra && !paginaDeTienda && !tiendaSinLeer) sustituirPantalla('resultado');
@@ -225,8 +235,8 @@ export default function App() {
           textoOriginal={texto}
           tienda={compraTienda}
           informe={compraInforme}
+          condiciones={compraCondiciones}
           cargando={compraCargando}
-          alNuevoInforme={setCompraInforme}
         />
       ) : (
         <Inicio ir={ir} letraGrande={letraGrande} cambiarLetra={() => setLetraGrande((g) => !g)} />

@@ -1,4 +1,3 @@
-import { useRef, useState, type ChangeEvent } from 'react';
 import { Escuchar } from '../componentes/Escuchar';
 import {
   IconoAviso,
@@ -7,15 +6,12 @@ import {
   IconoCruz,
   IconoEscudo,
   IconoExclamacion,
-  IconoImagen,
   IconoLupa,
   IconoVolver,
 } from '../componentes/Iconos';
-import { consultarTextoProducto } from '../lib/compras/consultarProducto';
-import { evaluarCompra } from '../lib/compras/evaluarCompra';
-import { leerTextoDeImagen } from '../lib/ocr/leerImagen';
+import { contextoDe, evaluarCompra } from '../lib/compras/evaluarCompra';
 import { enlaceOpiniones, type Tienda } from '../lib/compras/tiendas';
-import type { InformeProducto } from '../lib/compras/tipos';
+import type { InformeCondiciones, InformeProducto } from '../lib/compras/tipos';
 import type { AnalisisEnlace, Veredicto } from '../lib/enlaces/tipos';
 import type { Navegar } from '../navegacion';
 
@@ -28,9 +24,8 @@ interface Props {
   textoOriginal: string;
   tienda: Tienda | undefined;
   informe: InformeProducto | null;
+  condiciones?: InformeCondiciones | null;
   cargando: boolean;
-  /** Sustituye el informe por el obtenido de una captura de la página. */
-  alNuevoInforme?: (informe: InformeProducto) => void;
 }
 
 const TEXTOS: Record<Veredicto, { etiqueta: string; titulo: string; resumen: string }> = {
@@ -47,6 +42,25 @@ const TEXTOS: Record<Veredicto, { etiqueta: string; titulo: string; resumen: str
   },
 };
 
+const TEXTO_SIN_DATOS = {
+  etiqueta: 'Precaución',
+  titulo: 'No podemos asegurar que sea fiable',
+  resumen: 'No hemos podido revisar el producto ni sus condiciones. Compra solo si conoces bien la tienda o el vendedor.',
+};
+
+/** Frases sobre las condiciones de la tienda. */
+function frasesCondiciones(c: InformeCondiciones | null): string[] {
+  if (!c || c.leidas === 0) return [];
+  const frases: string[] = [];
+  if (c.hallazgos.includes('sin-devoluciones')) frases.push('Devoluciones: dicen que no las aceptan');
+  else if (c.devolucionDias !== null) frases.push(`Devoluciones: ${c.devolucionDias} días`);
+  if (c.entregaDiasMax !== null) frases.push(`Entrega: hasta ${c.entregaDiasMax} días`);
+  if (c.hallazgos.includes('sin-cancelacion')) frases.push('Cancelación: no dejan cancelar el pedido');
+  if (c.hallazgos.includes('empresa-ok')) frases.push('Empresa: identificada');
+  else if (c.hallazgos.includes('sin-empresa')) frases.push('Empresa: no la indican');
+  return frases;
+}
+
 const CONSEJOS = [
   'Paga con tarjeta o PayPal. Nunca por transferencia ni Bizum a una tienda.',
   'Haz una captura de pantalla del anuncio antes de pagar.',
@@ -55,34 +69,7 @@ const CONSEJOS = [
 
 const MAX_MOTIVOS = 3;
 
-export function ResultadoCompra({ ir, enlace, textoOriginal, tienda, informe, cargando, alNuevoInforme }: Props) {
-  const [leyendo, setLeyendo] = useState<number | null>(null);
-  const [errorCaptura, setErrorCaptura] = useState('');
-  const selectorImagen = useRef<HTMLInputElement>(null);
-
-  async function leerCaptura(evento: ChangeEvent<HTMLInputElement>) {
-    const imagen = evento.target.files?.[0];
-    evento.target.value = '';
-    if (!imagen || !alNuevoInforme) return;
-    setErrorCaptura('');
-    setLeyendo(0);
-    try {
-      const leido = await leerTextoDeImagen(imagen, (f) => setLeyendo(f));
-      if (leido.replace(/\s/g, '').length < 20) {
-        setErrorCaptura('No hemos podido leer texto en la imagen. Prueba con una captura más nítida.');
-        return;
-      }
-      const nuevo = await consultarTextoProducto(leido);
-      if (!nuevo) setErrorCaptura('No hemos podido conectar. Inténtalo de nuevo en un momento.');
-      else if (!nuevo.datos && (nuevo.publicidad?.length ?? 0) === 0) setErrorCaptura('No hemos encontrado los datos del producto en la captura. Prueba con otra parte de la página (precio, opiniones o envío).');
-      else alNuevoInforme(nuevo);
-    } catch {
-      setErrorCaptura('No hemos podido leer la imagen. Prueba con una captura de pantalla (no una foto).');
-    } finally {
-      setLeyendo(null);
-    }
-  }
-
+export function ResultadoCompra({ ir, enlace, textoOriginal, tienda, informe, condiciones = null, cargando }: Props) {
   if (cargando) {
     return (
       <main className="pantalla">
@@ -94,19 +81,17 @@ export function ResultadoCompra({ ir, enlace, textoOriginal, tienda, informe, ca
             <IconoLupa tamano={32} color="#fff" /> Revisando
           </span>
           <h1 tabIndex={-1}>Estamos mirando esta web…</h1>
-          <p>Si es una tienda, leemos también el producto. Tardamos unos segundos.</p>
+          <p>Si es una tienda, leemos el producto y sus condiciones de envío y devolución. Tardamos unos segundos.</p>
         </section>
       </main>
     );
   }
 
-  const esAnuncio = (informe?.publicidad?.length ?? 0) > 0;
-  const evaluacion = evaluarCompra(enlace, informe?.datos ?? null, tienda, {
-    estadoPagina: informe?.estadoPagina,
-    publicidad: informe?.publicidad,
-  });
+  const evaluacion = evaluarCompra(enlace, informe?.datos ?? null, tienda, contextoDe(informe, condiciones));
   const v = evaluacion.veredicto;
-  const textos = TEXTOS[v];
+  // Sin poder ver la página, no se dice «compra con precaución» sino que no se puede asegurar nada.
+  const textos = v === 'ambar' && evaluacion.senales.some((s) => s.id === 'sin-datos') ? TEXTO_SIN_DATOS : TEXTOS[v];
+  const lineasCondiciones = frasesCondiciones(condiciones);
   const IconoVeredicto = v === 'rojo' ? IconoAviso : v === 'ambar' ? IconoCirculoAlerta : IconoEscudo;
   const visibles = evaluacion.senales.slice(0, MAX_MOTIVOS);
   const resto = evaluacion.senales.slice(MAX_MOTIVOS);
@@ -116,6 +101,7 @@ export function ResultadoCompra({ ir, enlace, textoOriginal, tienda, informe, ca
     textos.titulo,
     textos.resumen,
     ...(sinDatos ? [] : ['Lo que dice la página:', ...evaluacion.datosLeidos]),
+    ...(lineasCondiciones.length ? ['Sus condiciones:', ...lineasCondiciones] : []),
     ...visibles.map((s) => `${s.titulo}. ${s.detalle}`),
     'Antes de pagar:',
     ...CONSEJOS,
@@ -140,30 +126,7 @@ export function ResultadoCompra({ ir, enlace, textoOriginal, tienda, informe, ca
       <section className="bloque">
         <h2>Lo que dice la página</h2>
         {sinDatos ? (
-          <>
-            <p className="aviso">{mensajeSinDatos(informe)}</p>
-            {alNuevoInforme && !esAnuncio && (
-              <>
-                <p>Si quieres, haz una captura de la página del producto (con el precio, las opiniones y el envío) y la revisamos.</p>
-                <input ref={selectorImagen} type="file" accept="image/*" hidden onChange={(e) => void leerCaptura(e)} />
-                <button
-                  type="button"
-                  className="boton boton-secundario"
-                  onClick={() => selectorImagen.current?.click()}
-                  disabled={leyendo !== null}
-                >
-                  <IconoImagen color="var(--azul)" /> Revisar una captura del producto
-                </button>
-                {leyendo !== null && (
-                  <p className="cargando" role="status">
-                    Leyendo la captura… {leyendo > 0 ? `${Math.round(leyendo * 100)} %` : '(la primera vez tarda un poco más)'}
-                  </p>
-                )}
-                {errorCaptura && <p className="error" role="alert">{errorCaptura}</p>}
-                <p className="nota">La imagen se lee en tu móvil; solo enviamos el texto para revisarlo y no lo guardamos.</p>
-              </>
-            )}
-          </>
+          <p className="aviso">{mensajeSinDatos(informe)}</p>
         ) : (
           <>
             <ul className="lista-motivos lista-datos">
@@ -175,6 +138,18 @@ export function ResultadoCompra({ ir, enlace, textoOriginal, tienda, informe, ca
           </>
         )}
       </section>
+
+      {lineasCondiciones.length > 0 && (
+        <section className="bloque">
+          <h2>Sus condiciones</h2>
+          <ul className="lista-motivos lista-datos">
+            {lineasCondiciones.map((frase) => (
+              <li key={frase}>{frase}</li>
+            ))}
+          </ul>
+          <p className="nota">Lo hemos sacado de sus páginas de envíos, devoluciones y aviso legal. Puede haber errores.</p>
+        </section>
+      )}
 
       <section className="bloque">
         <h2>Qué hemos visto</h2>

@@ -44,9 +44,10 @@ const MAX_BYTES = 1_000_000;
 /** Descarga el HTML de la página, siguiendo como mucho 3 redirecciones revisadas. */
 export async function descargarPagina(
   inicial: URL,
-  opciones: { tiempoMs?: number; fetcher?: typeof fetch } = {},
+  opciones: { tiempoMs?: number; fetcher?: typeof fetch; json?: boolean; maxBytes?: number } = {},
 ): Promise<ResultadoDescarga> {
   const tiempoMs = opciones.tiempoMs ?? 7000;
+  const tipo = opciones.json ? 'json' : 'html';
   const pedir = opciones.fetcher ?? fetch;
   let actual = inicial;
 
@@ -60,7 +61,7 @@ export async function descargarPagina(
         headers: {
           // Nos identificamos con honestidad: no nos hacemos pasar por un navegador.
           'User-Agent': 'Mozilla/5.0 (compatible; DefensaBot/0.2; +https://github.com/RainOnUtopia/Escudo)',
-          Accept: 'text/html,application/xhtml+xml',
+          Accept: opciones.json ? 'application/json' : 'text/html,application/xhtml+xml',
           'Accept-Language': 'es-ES,es;q=0.9',
         },
         signal: AbortSignal.timeout(tiempoMs),
@@ -84,9 +85,9 @@ export async function descargarPagina(
       return { estado: 'bloqueada' };
     }
     if (!respuesta.ok) return { estado: 'error' };
-    if (!(respuesta.headers.get('Content-Type') ?? '').includes('html')) return { estado: 'no_valida' };
+    if (!(respuesta.headers.get('Content-Type') ?? '').includes(tipo)) return { estado: 'no_valida' };
 
-    const html = await leerConLimite(respuesta, MAX_BYTES);
+    const html = await leerConLimite(respuesta, Math.min(opciones.maxBytes ?? MAX_BYTES, MAX_BYTES));
     return html === null ? { estado: 'error' } : { estado: 'ok', html, url: actual };
   }
   return { estado: 'error' };

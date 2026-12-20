@@ -3,7 +3,15 @@
  * La IA solo aporta datos; aquí no interviene: mismas entradas, mismo resultado.
  */
 import type { AnalisisEnlace, Comprobacion, Senal, Veredicto } from '../enlaces/tipos';
-import type { DatosCompra, FormaPago, IndicioPublicidad, InformeProducto } from './tipos';
+import type {
+  DatosCompra,
+  FormaPago,
+  HallazgoCondiciones,
+  IndicioPublicidad,
+  IndicioTecnico,
+  InformeCondiciones,
+  InformeProducto,
+} from './tipos';
 import type { Tienda } from './tiendas';
 
 const PAGO_SEGURO: FormaPago[] = ['tarjeta', 'paypal', 'apple_pay', 'google_pay', 'contrareembolso'];
@@ -33,6 +41,131 @@ export interface EvaluacionCompra {
 export interface ContextoPagina {
   estadoPagina?: InformeProducto['estadoPagina'];
   publicidad?: IndicioPublicidad[];
+  tecnicas?: IndicioTecnico[];
+  plataforma?: InformeProducto['plataforma'];
+  paginasCondiciones?: string[];
+  /** Lo encontrado en sus páginas de envíos, devoluciones y aviso legal. */
+  condiciones?: InformeCondiciones | null;
+}
+
+/** Contexto a partir del informe del servidor (y de las condiciones, si se leyeron). */
+export function contextoDe(informe: InformeProducto | null, condiciones: InformeCondiciones | null = null): ContextoPagina {
+  return {
+    estadoPagina: informe?.estadoPagina,
+    publicidad: informe?.publicidad,
+    tecnicas: informe?.tecnicas,
+    plataforma: informe?.plataforma,
+    paginasCondiciones: informe?.paginasCondiciones,
+    condiciones,
+  };
+}
+
+const SENALES_TECNICAS: Record<IndicioTecnico, Omit<Senal, 'id'>> = {
+  dropshipping: {
+    gravedad: 'media',
+    titulo: 'Parece una tienda de reventa',
+    detalle: 'Usa herramientas de tiendas que revenden productos baratos de otros países (dropshipping). Suelen tardar, la calidad es incierta y devolverlo es difícil.',
+  },
+  'urgencia-automatica': {
+    gravedad: 'media',
+    titulo: 'Avisos de prisa automáticos',
+    detalle: 'Usa programas que muestran contadores, «quedan pocas unidades» o «alguien acaba de comprar», aunque no sea verdad.',
+  },
+};
+
+/** Avisos de las condiciones (los puntos a favor van en COMPROBACIONES_CONDICIONES). */
+const SENALES_CONDICIONES: Partial<Record<HallazgoCondiciones, Omit<Senal, 'id'>>> = {
+  'sin-devoluciones': {
+    gravedad: 'alta',
+    titulo: 'No aceptan devoluciones',
+    detalle: 'En España tienes al menos 14 días para devolver una compra por internet. Una tienda que no lo permite no cumple la ley.',
+  },
+  'devolucion-corta': {
+    gravedad: 'media',
+    titulo: 'Menos de 14 días para devolver',
+    detalle: 'La ley da 14 días como mínimo. Que den menos es mala señal.',
+  },
+  'solo-vale': {
+    gravedad: 'media',
+    titulo: 'Solo devuelven el dinero en vales',
+    detalle: 'Si no te gusta, no recuperas tu dinero: solo un vale para gastar en la misma tienda.',
+  },
+  'cobran-devolucion': {
+    gravedad: 'media',
+    titulo: 'Te cobran por devolverlo',
+    detalle: 'Descuentan gastos o un porcentaje del precio si lo devuelves.',
+  },
+  'devolucion-pagas-tu': {
+    gravedad: 'baja',
+    titulo: 'Pagas tú el envío de la devolución',
+    detalle: 'Es legal, pero si el producto es barato, devolverlo puede no compensar.',
+  },
+  'devolucion-lejos': {
+    gravedad: 'media',
+    titulo: 'Hay que devolverlo a Asia',
+    detalle: 'Enviarlo tan lejos cuesta mucho y tarda semanas.',
+  },
+  'video-desembalaje': {
+    gravedad: 'media',
+    titulo: 'Piden un vídeo abriendo el paquete para reclamar',
+    detalle: 'Es un truco para rechazar casi cualquier reclamación.',
+  },
+  'sin-cancelacion': {
+    gravedad: 'baja',
+    titulo: 'No dejan cancelar el pedido',
+    detalle: 'Una vez pagado, no puedes echarte atrás aunque aún no lo hayan enviado.',
+  },
+  'envio-desde-asia': {
+    gravedad: 'baja',
+    titulo: 'Se envía desde Asia',
+    detalle: 'Tardará más y la calidad puede no ser la de las fotos.',
+  },
+  'envio-muy-largo': {
+    gravedad: 'media',
+    titulo: 'La entrega puede tardar más de 3 semanas',
+    detalle: 'Lo dicen sus propias condiciones de envío. Es típico de productos que vienen de muy lejos.',
+  },
+  'preparacion-larga': {
+    gravedad: 'baja',
+    titulo: 'Tardan días solo en preparar el pedido',
+    detalle: 'Es típico de tiendas que encargan el producto a otro proveedor cuando ya has pagado.',
+  },
+  plantilla: {
+    gravedad: 'media',
+    titulo: 'Condiciones copiadas de una plantilla',
+    detalle: 'Sus textos legales tienen huecos sin rellenar. Las tiendas serias los redactan bien.',
+  },
+  'sin-empresa': {
+    gravedad: 'media',
+    titulo: 'No dicen qué empresa vende',
+    detalle: 'Su aviso legal o sus condiciones no indican la empresa ni su NIF. Si hay un problema, no sabrás a quién reclamar.',
+  },
+  'empresa-asia': {
+    gravedad: 'media',
+    titulo: 'La empresa está en Asia',
+    detalle: 'Reclamar o devolver algo a una empresa tan lejana es muy difícil.',
+  },
+  'tienda-asia': {
+    gravedad: 'media',
+    titulo: 'La tienda está registrada en Asia',
+    detalle: 'Aunque la web esté en español, la tienda dice estar en Asia. Reclamar será difícil.',
+  },
+  'correo-gratuito': {
+    gravedad: 'media',
+    titulo: 'Solo dan un correo gratuito',
+    detalle: 'Su contacto es una dirección tipo Gmail u Hotmail, poco habitual en una empresa seria.',
+  },
+};
+
+function comprobacionesCondiciones(c: InformeCondiciones): Comprobacion[] {
+  const lista: Comprobacion[] = [];
+  if (c.hallazgos.includes('devolucion-ok') && c.devolucionDias !== null) {
+    lista.push({ id: 'devolucion-ok', texto: `Sus condiciones permiten devolverlo en ${c.devolucionDias} días.` });
+  }
+  if (c.hallazgos.includes('empresa-ok')) lista.push({ id: 'empresa-ok', texto: 'Dice qué empresa vende (con su NIF o registro).' });
+  if (c.hallazgos.includes('envio-europa')) lista.push({ id: 'envio-europa', texto: 'Dice que envía desde España o Europa.' });
+  if (c.hallazgos.includes('telefono')) lista.push({ id: 'telefono', texto: 'Da un teléfono de contacto.' });
+  return lista;
 }
 
 const SENALES_PUBLICIDAD: Record<IndicioPublicidad, Omit<Senal, 'id'>> = {
@@ -186,13 +319,64 @@ export function evaluarCompra(
       id: 'sin-datos',
       gravedad: 'media',
       titulo: 'No hemos podido ver el producto',
-      detalle: 'Sin ver opiniones, vendedor ni formas de pago no podemos decir que sea fiable. Puedes enviarnos una captura de la página.',
+      detalle: 'Esta web no deja que la revisemos. Sin ver opiniones, vendedor ni condiciones no podemos decir que sea fiable.',
+    });
+  }
+
+  for (const indicio of contexto.tecnicas ?? []) {
+    const senal = SENALES_TECNICAS[indicio];
+    if (senal) senales.push({ id: `tecnica-${indicio}`, ...senal });
+  }
+
+  // Condiciones de envío, devolución y quién vende.
+  const condiciones = contexto.condiciones;
+  if (condiciones) {
+    for (const hallazgo of condiciones.hallazgos) {
+      const senal = SENALES_CONDICIONES[hallazgo];
+      if (!senal) continue;
+      // No repetir lo que ya se dijo con los datos del producto.
+      if (hallazgo === 'envio-desde-asia' && senales.some((x) => x.id === 'envio-lejano' || x.id === 'envio-largo')) continue;
+      senales.push({ id: `condiciones-${hallazgo}`, ...senal });
+    }
+    const entrega = condiciones.entregaDiasMax;
+    if (entrega !== null && entrega > 10 && entrega <= 20 && (datos?.entregaDiasMax ?? null) === null) {
+      senales.push({
+        id: 'envio-largo',
+        gravedad: 'baja',
+        titulo: 'El envío tarda más de 10 días',
+        detalle: 'Suele venir de fuera de Europa. Devolverlo puede ser lento o costoso.',
+      });
+    }
+    comprobaciones.push(...comprobacionesCondiciones(condiciones));
+  }
+
+  // Tienda que no explica nada: una tienda seria dice cómo envía, cómo devolver y quién es.
+  const esTiendaLeida = contexto.estadoPagina === 'leida';
+  const sinPaginas = (contexto.paginasCondiciones?.length ?? 0) === 0 && contexto.plataforma !== 'shopify';
+  if (!tienda && esTiendaLeida && sinPaginas) {
+    senales.push({
+      id: 'sin-condiciones',
+      gravedad: 'media',
+      titulo: 'No encontramos sus condiciones',
+      detalle: 'No vemos dónde explica los envíos, las devoluciones ni qué empresa vende. Búscalo antes de pagar.',
     });
   }
 
   for (const indicio of contexto.publicidad ?? []) {
     const senal = SENALES_PUBLICIDAD[indicio];
     if (senal) senales.push({ id: `publicidad-${indicio}`, ...senal });
+  }
+
+  // Tienda desconocida: para el verde hace falta alguna garantía (plazo de devolución o empresa identificada).
+  const hayGarantia = comprobaciones.some((c) => c.id === 'devolucion-ok' || c.id === 'empresa-ok');
+  const yaAvisado = senales.some((x) => ['sin-condiciones', 'condiciones-sin-empresa', 'sin-datos'].includes(x.id));
+  if (!tienda && !hayGarantia && !yaAvisado && veredictoCompra(senales) === 'verde') {
+    senales.push({
+      id: 'sin-garantias',
+      gravedad: 'baja',
+      titulo: 'No hemos podido confirmar sus garantías',
+      detalle: 'No encontramos ni su plazo de devolución ni qué empresa está detrás.',
+    });
   }
 
   const ordenadas = [...senales].sort((a, b) => peso(a) - peso(b));

@@ -10,6 +10,7 @@
 import type { InformeProducto } from '../src/lib/compras/tipos';
 import { combinarDatos, pedirDatosIA, type ServicioIA } from './ia';
 import { claveCliente, error, json, LimitePeticiones, leerPeticionJson, sha256 } from './http';
+import { buscarPaginasCondiciones, detectarPlataforma, detectarTecnicas, etiquetasDeCodigo } from './condiciones';
 import { detectarPublicidad, textoParaPublicidad } from './publicidad';
 import { descargarPagina, esDireccionPublica, extraerDatosEstructurados, htmlATexto, limpiarEnlace, pareceTienda } from './pagina';
 
@@ -63,11 +64,23 @@ export async function analizarProducto(
 
   const estructurados = extraerDatosEstructurados(pagina.html);
   const publicidad = detectarPublicidad(textoParaPublicidad(pagina.html));
+  // Principio y final de la página: ahí están los scripts de la cabecera y los enlaces del pie.
+  const recorte = pagina.html.length <= 300_000 ? pagina.html : `${pagina.html.slice(0, 150_000)}\n${pagina.html.slice(-150_000)}`;
+  const bajo = recorte.toLowerCase();
+  const codigo = etiquetasDeCodigo(bajo);
+  const plataforma = detectarPlataforma(pagina.html, codigo);
+  const extra = {
+    publicidad,
+    plataforma,
+    tecnicas: detectarTecnicas(pagina.html, codigo),
+    urlFinal: pagina.url.href,
+    paginasCondiciones: buscarPaginasCondiciones(recorte, pagina.url, plataforma, bajo),
+  };
 
   // Si no es una tienda (una noticia, un banco, una web pública…), no se gasta la IA.
   // Las pistas de publicidad sí se devuelven: una falsa noticia que vende algo no parece tienda.
   if (!pareceTienda(pagina.html, estructurados)) {
-    const informe: InformeProducto = { estadoPagina: 'no_es_tienda', estadoIA: 'no_usada', datos: null, publicidad };
+    const informe: InformeProducto = { estadoPagina: 'no_es_tienda', estadoIA: 'no_usada', datos: null, ...extra };
     guardar(informe);
     return responder(informe);
   }
@@ -79,7 +92,7 @@ export async function analizarProducto(
     estadoIA = datosIA ? 'ok' : 'no_disponible';
   }
 
-  const informe: InformeProducto = { estadoPagina: 'leida', estadoIA, datos: combinarDatos(estructurados, datosIA), publicidad };
+  const informe: InformeProducto = { estadoPagina: 'leida', estadoIA, datos: combinarDatos(estructurados, datosIA), ...extra };
 
   // Solo se guarda si la IA respondió (o no hacía falta): así un fallo puntual no se repite.
   if (estadoIA !== 'no_disponible') guardar(informe);
@@ -110,34 +123,6 @@ function recuperar(clave: string): InformeProducto | null {
     return null;
   }
   return guardado.informe;
-}
-
-/**
- * POST /api/producto-texto — cuando una tienda no deja leer su página, la persona
- * puede enviar una captura. El móvil saca el texto (OCR) y aquí solo llega ese
- * texto: se buscan pistas de publicidad y la IA saca los datos. No se guarda nada.
- */
-const limiteTexto = new LimitePeticiones(6, 60_000);
-const MAX_TEXTO_CAPTURA = 9000;
-
-export async function analizarTextoProducto(request: Request, env: EnvProducto): Promise<Response> {
-  const espera = limiteTexto.comprobar(claveCliente(request));
-  if (espera > 0) return error(429, 'demasiadas peticiones', { 'Retry-After': String(espera) });
-
-  const datos = await leerPeticionJson(request, 40_000);
-  if (datos instanceof Response) return datos;
-  if (typeof datos.texto !== 'string' || datos.texto.trim().length < 20) return error(400, 'texto no válido');
-  const texto = datos.texto.slice(0, MAX_TEXTO_CAPTURA);
-
-  const publicidad = detectarPublicidad(texto);
-  if (!env.AI) return responder({ estadoPagina: 'leida', estadoIA: 'no_configurada', datos: null, publicidad });
-  const datosIA = await pedirDatosIA(env.AI, texto);
-  return responder({
-    estadoPagina: 'leida',
-    estadoIA: datosIA ? 'ok' : 'no_disponible',
-    datos: datosIA ? combinarDatos({}, datosIA) : null,
-    publicidad,
-  });
 }
 
 /** Solo para las pruebas. */
