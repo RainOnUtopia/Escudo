@@ -243,3 +243,9 @@ html.letra-grande { font-size: 118.75%; }
 .accion-secundaria:hover { border-color: var(--azul); }
 .accion-secundaria strong { display: block; font-size: 1.25rem; }
 .accion-secundaria span { display: block; font-size: 1rem; color: var(--texto-suave); }
+.enlace-guia {
+  align-self: flex-start; min-height: 44px; padding: 8px 14px; border-radius: 12px;
+  border: 2px solid var(--azul); background: var(--azul-claro); color: var(--azul);
+  font-weight: 700; font-size: 1rem; cursor: pointer;
+}
+.consejo { font-size: 1rem; color: var(--texto-suave); }

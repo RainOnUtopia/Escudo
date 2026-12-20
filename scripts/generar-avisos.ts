@@ -11,15 +11,24 @@
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { clasificarAviso } from '../src/lib/avisos/guias.ts';
 
 const FUENTE = 'https://www.incibe.es/ciudadania/avisos/feed';
 const ORIGEN = 'https://www.incibe.es/';
-const MAXIMO = 12;
+// Se guardan bastantes para poder enlazar cada guía con sus avisos de los últimos meses.
+const MAXIMO = 30;
 
 export interface Aviso {
   titulo: string;
   fecha: string;
   enlace: string;
+  /** Guía de Defens@ que explica esta estafa, o null si es un tipo nuevo. */
+  guia: string | null;
+}
+
+/** El texto del aviso solo se usa para proponer guías nuevas; no se publica. */
+export interface AvisoCompleto extends Aviso {
+  descripcion: string;
 }
 
 function decodificar(texto: string): string {
@@ -45,8 +54,8 @@ function campo(item: string, nombre: string): string | null {
 }
 
 /** Extrae los avisos del RSS, validando cada campo (es contenido de terceros). */
-export function leerRss(xml: string): Aviso[] {
-  const avisos: Aviso[] = [];
+export function leerRss(xml: string): AvisoCompleto[] {
+  const avisos: AvisoCompleto[] = [];
   for (const [item] of xml.matchAll(/<item[\s>][\s\S]*?<\/item>/gi)) {
     const titulo = campo(item, 'title');
     const enlace = campo(item, 'link');
@@ -60,7 +69,14 @@ export function leerRss(xml: string): Aviso[] {
     }
     // Solo enlaces a la propia web de INCIBE.
     if (url.protocol !== 'https:' || url.hostname !== 'www.incibe.es') continue;
-    avisos.push({ titulo: titulo.slice(0, 200), fecha: new Date(fecha).toISOString(), enlace: url.href });
+    const limpio = titulo.slice(0, 200);
+    avisos.push({
+      titulo: limpio,
+      fecha: new Date(fecha).toISOString(),
+      enlace: url.href,
+      guia: clasificarAviso(limpio),
+      descripcion: (campo(item, 'description') ?? '').slice(0, 2500),
+    });
   }
   return avisos.sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, MAXIMO);
 }
@@ -83,7 +99,8 @@ async function descargar(): Promise<string | null> {
 
 async function principal(): Promise<void> {
   const xml = await descargar();
-  const avisos = xml ? leerRss(xml) : [];
+  // La descripción no se publica: solo título, fecha, enlace y guía.
+  const avisos: Aviso[] = (xml ? leerRss(xml) : []).map(({ titulo, fecha, enlace, guia }) => ({ titulo, fecha, enlace, guia }));
   mkdirSync('dist', { recursive: true });
   writeFileSync(
     join('dist', 'avisos.json'),

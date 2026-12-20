@@ -8,7 +8,11 @@ Kit de ciberseguridad **gratuito** para que cualquier persona, sin conocimientos
 
 - **Comprobar algo sospechoso:** pegas un SMS, un WhatsApp, un correo o un enlace y recibes un semáforo (rojo, ámbar o verde), los motivos y qué hacer.
 - **Revisar una compra:** pegas el enlace de un producto de cualquier tienda (grande, pequeña o desconocida) y la app lee la página por ti: precio, plazo de entrega, formas de pago, vendedor y opiniones, explicados en frases sencillas, con consejos antes de pagar. Si la web no es una tienda, se muestra el resultado normal del enlace y no se usa la IA.
-- **Estafas que circulan:** avisos recientes de INCIBE para la ciudadanía (título, fecha y enlace al aviso original, renovados dos veces al día) y una guía propia de las 11 estafas más comunes en España, con cómo reconocerlas y qué hacer. Desde un resultado, el botón «Cómo funciona este engaño» abre la guía correspondiente.
+- **Estafas que circulan:** avisos recientes de INCIBE para la ciudadanía (título, fecha y enlace al aviso original) y una guía de las estafas más comunes en España, con cómo reconocerlas y qué hacer. Desde un resultado, el botón «Cómo funciona este engaño» abre la guía correspondiente.
+- **La guía se actualiza sola:**
+  - Dos veces al día, cada aviso nuevo de INCIBE se enlaza con su guía (palabras clave, sin IA) y la guía se marca como «Circula ahora».
+  - Cada lunes, `.github/workflows/guias.yml` redacta con IA (GitHub Models, gratis) guías para los tipos de estafa nuevos. Una segunda consulta a la IA las revisa y unas reglas fijas las validan (sin enlaces ni teléfonos salvo el 017). Si pasan las pruebas, se publican solas.
+  - En la app, esas guías indican que se redactaron automáticamente y enlazan al aviso original.
 - **Accesible:** botón «Escuchar el resultado» (voz del propio móvil) y botón «Aa» para agrandar la letra.
 - **Me han estafado:** pasos ordenados según lo ocurrido y contacto con el 017 de INCIBE.
 - Se instala en el móvil como una app (PWA) y funciona sin conexión con las reglas locales.
