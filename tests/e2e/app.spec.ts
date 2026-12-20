@@ -1,0 +1,124 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+
+/** Falla si la política de seguridad (CSP) bloquea algo o si hay errores en la consola. */
+function vigilarConsola(page: Page): string[] {
+  const problemas: string[] = [];
+  page.on('console', (m) => {
+    const texto = m.text();
+    if (/Content Security Policy|Refused to/.test(texto) || (m.type() === 'error' && !/favicon|accounts\.google/.test(texto))) problemas.push(texto);
+  });
+  page.on('pageerror', (e) => problemas.push(e.message));
+  return problemas;
+}
+
+async function accesible(page: Page) {
+  const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze();
+  expect(r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
+}
+
+test.beforeEach(async ({ page }) => {
+  // Los resultados no dependen de servicios externos: la lectura de tiendas se simula.
+  await page.route('**/api/producto', (r) =>
+    r.fulfill({ json: { estadoPagina: 'no_es_tienda', estadoIA: 'no_usada', datos: null } }),
+  );
+});
+
+test('portada con bienvenida que se recuerda al cerrarla', async ({ page }) => {
+  const problemas = vigilarConsola(page);
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Así funciona' })).toBeVisible();
+  await accesible(page);
+  await page.getByRole('button', { name: 'Entendido' }).click();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Así funciona' })).toBeHidden();
+  expect(problemas).toEqual([]);
+});
+
+test('un SMS de paquete retenido sale en rojo y se puede consultar con alguien de confianza', async ({ page }) => {
+  const problemas = vigilarConsola(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: /Comprobar algo/ }).click();
+  await page.getByLabel('Pega aquí el mensaje o el enlace').fill(
+    'Correos: su paquete está retenido. Abone 1,99 € en las próximas 24 h en correos-envio-pendiente.top/pago',
+  );
+  await page.getByRole('button', { name: 'Comprobar', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Probablemente es una estafa');
+  await expect(page.getByText('Se hace pasar por Correos')).toBeVisible();
+  await accesible(page);
+
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'share', { value: undefined, configurable: true });
+    window.open = ((url: string) => {
+      (window as unknown as { abierto: string }).abierto = url;
+      return null;
+    }) as typeof window.open;
+  });
+  await page.getByRole('button', { name: 'Enviar a un familiar o amigo' }).click();
+  const abierto = decodeURIComponent(await page.evaluate(() => (window as unknown as { abierto: string }).abierto));
+  expect(abierto).toContain('https://wa.me/?text=');
+  expect(abierto).toContain('correos-envio-pendiente[.]top');
+
+  await page.getByRole('button', { name: /Cómo funciona este engaño/ }).click();
+  await expect(page.locator('#guia-paquete')).toHaveAttribute('open', '');
+  expect(problemas).toEqual([]);
+});
+
+test('los ejemplos y un mensaje sin enlace («Hola mamá»)', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /Comprobar algo/ }).click();
+  await page.getByRole('button', { name: /Hola mamá/ }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Probablemente es una estafa');
+  await expect(page.getByText('Dice ser un familiar con un número nuevo')).toBeVisible();
+  await expect(page.getByText('No respondas ni hagas lo que te pide')).toBeVisible();
+});
+
+test('una web oficial sale en verde', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /Comprobar algo/ }).click();
+  await page.getByLabel('Pega aquí el mensaje o el enlace').fill('https://www.renfe.com/es/es');
+  await page.getByRole('button', { name: 'Comprobar', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sin señales de peligro');
+  await expect(page.getByText('Es la web oficial de Renfe.')).toBeVisible();
+});
+
+test('una captura de pantalla se lee en el móvil', async ({ page }) => {
+  const problemas = vigilarConsola(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: /Comprobar algo/ }).click();
+  await page.locator('input[type=file]').setInputFiles('tests/e2e/captura-sms.png');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Probablemente es una estafa', { timeout: 45_000 });
+  await expect(page.locator('.enlace-analizado').first()).toContainText('correos-envio-pendiente.top');
+  expect(problemas).toEqual([]);
+});
+
+test('sección «Estafas que circulan», privacidad y «Me han estafado»', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /Estafas que circulan/ }).click();
+  await expect(page.getByRole('heading', { name: 'Las estafas más comunes' })).toBeVisible();
+  // Con o sin avisos de INCIBE (depende de la red), la sección debe verse bien.
+  await expect(page.getByText(/Leer el aviso completo|la web de INCIBE/).first()).toBeVisible();
+  await page.getByText('Te piden un código: robo de tu cuenta de WhatsApp').click();
+  await expect(page.getByText('Activa la «Verificación en dos pasos»', { exact: false })).toBeVisible();
+  await accesible(page);
+
+  await page.getByRole('button', { name: 'Inicio' }).click();
+  await page.getByRole('button', { name: 'Tu privacidad' }).click();
+  await expect(page.getByRole('heading', { name: 'Tu privacidad' })).toBeVisible();
+  await accesible(page);
+
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Me han estafado' }).click();
+  await accesible(page);
+});
+
+test('cabeceras de seguridad', async ({ request }) => {
+  const r = await request.get('/');
+  const csp = r.headers()['content-security-policy'] ?? '';
+  expect(csp).toContain("default-src 'self'");
+  expect(csp).not.toContain("'unsafe-inline'");
+  expect(csp).not.toContain("'unsafe-eval'");
+  expect(r.headers()['x-frame-options']).toBe('DENY');
+  const api = await request.post('/api/comprobar', { headers: { 'Content-Type': 'application/json' }, data: { enlace: 'https://x.com' } });
+  expect(api.status()).toBe(403); // Sin Origin: rechazada.
+});

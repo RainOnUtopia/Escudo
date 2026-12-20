@@ -40,6 +40,12 @@ No se usan OpenPhish (sus condiciones no permiten usar su lista para detección 
 
 Para no acusar a webs legítimas, de la lista se quitan las plataformas grandes (Google, Microsoft, SharePoint…), las webs oficiales y las administraciones. Una web antigua que aparece en la lista se marca con un aviso prudente («puede ser una web real que alguien atacó»), no como estafa. Si no hay conexión, la app sigue funcionando con la primera capa.
 
+## Calidad y vigilancia
+
+- **Aciertos medidos** en cada cambio con una batería de 85 mensajes inventados: ver [docs/aciertos.md](docs/aciertos.md).
+- **Pruebas**: unitarias y de robustez (`npm test`) y en navegador con Playwright (`npm run test:e2e`), incluida accesibilidad (axe) y la política de seguridad.
+- **Vigilancia diaria** (`.github/workflows/vigilancia.yml`): comprueba la web publicada, las claves, que Google Safe Browsing responde y que las listas y los avisos se han renovado. Si algo falla abre un aviso en GitHub (te llega por correo) y lo cierra solo cuando se arregla.
+
 ## Privacidad
 
 - El texto pegado **no sale del dispositivo**; al servidor solo viajan los enlaces.
