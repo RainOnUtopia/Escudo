@@ -15,6 +15,10 @@ Kit de ciberseguridad **gratuito** para que cualquier persona, sin conocimientos
 - **Compartir desde otras apps (Android):** con Defens@ instalada, «Compartir → Defens@» desde WhatsApp o el navegador lo comprueba al momento.
 - **Webs .es:** su registro no da la fecha de alta, así que se informa de desde cuándo hay copias en el archivo de Internet (Wayback Machine).
 - **Huecos en la detección:** cada semana se copian los mensajes de ejemplo de los avisos de INCIBE y se comprueba que la app los detecta; si alguno se escapa, se abre un aviso en GitHub.
+- **Códigos QR:** se hace una foto al código (parquímetro, multa, cartel) y se revisa adónde lleva antes de abrirlo; también si aparece dentro de una captura. Avisa si el código pide pagar con criptomonedas. Se lee en el móvil.
+- **Estafas de inversión:** las webs que el supervisor financiero de Australia (ASIC) incluye en su lista pública de alertas a inversores salen en rojo.
+- **Remitentes de correo:** avisa si un mensaje dice ser de una marca o de un «servicio oficial» pero escribe desde Gmail, Hotmail u Outlook.
+- **Avisar para proteger a otros:** en los resultados en rojo, botones para avisar a Google Safe Browsing y a INCIBE-CERT con todo preparado (nada se envía solo).
 - **Compras con pocas garantías:** con 0–2 opiniones, si la tienda no deja leer su página o si una tienda desconocida no confirma ni plazo de devolución ni empresa, nunca sale en verde.
 - **Estafas que circulan:** avisos recientes de INCIBE para la ciudadanía (título, fecha y enlace al aviso original) y una guía de las estafas más comunes en España, con cómo reconocerlas y qué hacer. Desde un resultado, el botón «Cómo funciona este engaño» abre la guía correspondiente.
 - **La guía se actualiza sola:**

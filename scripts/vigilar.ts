@@ -59,6 +59,15 @@ export function revisarEstado(estado: Record<string, unknown>, ahora = Date.now(
       ? `${popularidad.entradas} webs, actualizada hace ${Number.isFinite(diasPop) ? diasPop.toFixed(1) : '?'} días`
       : 'no publicada',
   });
+  const inversion = estado.inversion as { fecha?: string; entradas?: number } | null | undefined;
+  const diasInv = diasDesde(inversion?.fecha, ahora);
+  r.push({
+    nombre: 'Lista de webs de inversión advertidas (ASIC)',
+    ok: Boolean(inversion?.entradas && inversion.entradas >= 500 && diasInv < 7),
+    detalle: inversion?.entradas
+      ? `${inversion.entradas} webs, actualizada hace ${Number.isFinite(diasInv) ? diasInv.toFixed(1) : '?'} días`
+      : 'no publicada',
+  });
   return r;
 }
 

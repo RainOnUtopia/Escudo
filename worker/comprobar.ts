@@ -13,6 +13,7 @@ import { desacortar, esAcortador } from './desacortar';
 import { claveCliente, error, json, LimitePeticiones, leerPeticionJson, sha256 } from './http';
 import { consultarListas, type EstadoListas } from './listas';
 import { primeraCopiaArchivada } from './archivo';
+import { consultarInversion, type EstadoInversion } from './inversion';
 import { esPopular } from './popularidad';
 import { consultarRdap } from './rdap';
 import { consultarVirusTotal, type EstadoVirusTotal } from './virustotal';
@@ -40,6 +41,8 @@ interface Informe {
   popular: boolean | null;
   /** Primera copia en el archivo de Internet (solo en terminaciones sin RDAP, como .es). */
   archivadaDesde: string | null;
+  /** Advertida por un supervisor financiero (lista de ASIC). */
+  inversion: EstadoInversion;
   virustotal: EstadoVirusTotal;
   virustotalMotores?: number;
 }
@@ -98,18 +101,19 @@ export async function comprobar(
   // Sin RDAP (como en .es) se mira desde cuándo aparece la web en el archivo de Internet.
   const consultarFecha = dominio !== null && !esHostingGratuito && !esAcortador(revisar);
   const sinRdap = dominio !== null && SIN_RDAP.has(dominio.split('.').pop() ?? '');
-  const [safeBrowsing, urlhaus, dominioCreado, listas, popular, archivadaDesde] = await Promise.all([
+  const [safeBrowsing, urlhaus, dominioCreado, listas, popular, archivadaDesde, inversion] = await Promise.all([
     consultarSafeBrowsing(direcciones, env.SAFE_BROWSING_API_KEY, fetcher),
     consultarUrlhausVarias(direcciones, env.URLHAUS_AUTH_KEY, fetcher),
     consultarFecha && !sinRdap ? consultarRdap(dominio) : Promise.resolve(null),
     consultarListas(env.ASSETS, revisar.hostname),
     esHostingGratuito ? Promise.resolve(null) : esPopular(env.ASSETS, revisar.hostname),
     consultarFecha && sinRdap ? primeraCopiaArchivada(dominio, fetcher) : Promise.resolve(null),
+    consultarInversion(env.ASSETS, revisar.hostname),
   ]);
 
   // Segunda opinión de VirusTotal solo en los casos dudosos: si nada lo ha marcado ya
   // y la web no es antigua. Así la cuota gratuita (pequeña) rinde más.
-  const yaMarcada = safeBrowsing === 'peligroso' || urlhaus === 'malware' || listas === 'listada';
+  const yaMarcada = safeBrowsing === 'peligroso' || urlhaus === 'malware' || listas === 'listada' || inversion === 'advertida';
   const desde = dominioCreado ?? archivadaDesde;
   const anios = desde ? (Date.now() - Date.parse(desde)) / (365.25 * 24 * 3600 * 1000) : 0;
   const vt =
@@ -125,6 +129,7 @@ export async function comprobar(
     listas,
     popular,
     archivadaDesde,
+    inversion,
     virustotal: vt.estado,
     ...(vt.motores !== undefined ? { virustotalMotores: vt.motores } : {}),
   };

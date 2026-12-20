@@ -47,6 +47,14 @@ test('un SMS de paquete retenido sale en rojo y se puede consultar con alguien d
   await expect(page.getByText('Se hace pasar por Correos')).toBeVisible();
   await accesible(page);
 
+  // Avisar para proteger a otros: Google (con la dirección) e INCIBE (correo con los enlaces desactivados).
+  const google = await page.getByRole('link', { name: 'Avisar a Google para que la bloquee' }).getAttribute('href');
+  expect(google).toContain('safebrowsing.google.com/safebrowsing/report_phish/');
+  expect(decodeURIComponent(google!)).toContain('correos-envio-pendiente.top');
+  const incibe = decodeURIComponent((await page.getByRole('link', { name: 'Avisar a INCIBE por correo' }).getAttribute('href'))!);
+  expect(incibe).toContain('mailto:incidencias@incibe-cert.es');
+  expect(incibe).toContain('correos-envio-pendiente[.]top');
+
   await page.evaluate(() => {
     Object.defineProperty(navigator, 'share', { value: undefined, configurable: true });
     window.open = ((url: string) => {
@@ -149,11 +157,20 @@ test('lo compartido desde otra app se comprueba al momento', async ({ page }) =>
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Probablemente es una estafa');
 });
 
+test('un código QR se lee en el móvil y se revisa adónde lleva', async ({ page }) => {
+  const problemas = vigilarConsola(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: /Comprobar algo/ }).click();
+  await page.locator('input[capture]').setInputFiles('tests/e2e/qr-parquimetro.png');
+  await expect(page.locator('.enlace-analizado').first()).toContainText('pago-parquimetro-madrid.top', { timeout: 20_000 });
+  expect(problemas).toEqual([]);
+});
+
 test('una captura de pantalla se lee en el móvil', async ({ page }) => {
   const problemas = vigilarConsola(page);
   await page.goto('/');
   await page.getByRole('button', { name: /Comprobar algo/ }).click();
-  await page.locator('input[type=file]').setInputFiles('tests/e2e/captura-sms.png');
+  await page.locator('input[type=file]:not([capture])').setInputFiles('tests/e2e/captura-sms.png');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Probablemente es una estafa', { timeout: 45_000 });
   await expect(page.locator('.enlace-analizado').first()).toContainText('correos-envio-pendiente.top');
   expect(problemas).toEqual([]);

@@ -16,6 +16,8 @@ export function extraerEnlaces(texto: string): string[] {
   const vistos = new Set<string>();
   for (const coincidencia of texto.slice(0, MAX_TEXTO).matchAll(PATRON)) {
     if (vistos.size >= MAX_ENLACES) break;
+    // «soporte.correos.es@gmail.com»: lo de antes de la arroba es el nombre de usuario, no una web.
+    if (texto[coincidencia.index + coincidencia[0].length] === '@') continue;
     const candidato = coincidencia[0].replace(/[)\].,;:!?]+$/u, '');
     const servidor = candidato
       .replace(/^https?:\/\//i, '')

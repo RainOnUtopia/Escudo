@@ -112,3 +112,18 @@ export function senalesIban(texto: string): Senal[] {
     },
   ];
 }
+
+/** Códigos de pago con criptomonedas («bitcoin:…», muy usados en QR falsos). */
+const PAGO_CRIPTO = /\b(bitcoin|ethereum|litecoin|tron|usdt|tether|solana|dogecoin|monero):[a-z0-9]{20,}/i;
+
+export function senalesPagoCripto(texto: string): Senal[] {
+  if (!PAGO_CRIPTO.test(texto.slice(0, 5000))) return [];
+  return [
+    {
+      id: 'mensaje-pago-cripto',
+      gravedad: 'alta',
+      titulo: 'Te piden pagar con criptomonedas',
+      detalle: 'Un pago con criptomonedas no se puede anular ni reclamar. Ningún parquímetro, multa, tienda u organismo serio cobra así.',
+    },
+  ];
+}

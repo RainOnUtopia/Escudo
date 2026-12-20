@@ -10,9 +10,10 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build && npm run ocr && npm run listas && npm run popularidad && npm run avisos",
+    "build": "tsc -b && vite build && npm run ocr && npm run listas && npm run popularidad && npm run inversion && npm run avisos",
     "listas": "node --experimental-strip-types --no-warnings scripts/generar-listas.ts",
     "popularidad": "node --experimental-strip-types --no-warnings scripts/generar-popularidad.ts",
+    "inversion": "node --experimental-strip-types --no-warnings scripts/generar-inversion.ts",
     "avisos": "node --experimental-strip-types --no-warnings scripts/generar-avisos.ts",
     "ocr": "node --experimental-strip-types --no-warnings scripts/copiar-ocr.ts",
     "preview": "vite preview",
@@ -24,6 +25,7 @@
   "dependencies": {
     "@fontsource/atkinson-hyperlegible": "^5.3.1",
     "@tesseract.js-data/spa": "^1.0.0",
+    "jsqr": "^1.4.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tesseract.js": "^7.0.0",

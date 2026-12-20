@@ -48,6 +48,8 @@ export interface InformeRemoto {
   popular?: boolean | null;
   /** Primera copia de la web en el archivo de Internet (solo si no hay fecha de alta). */
   archivadaDesde?: string | null;
+  /** Advertida por un supervisor financiero como inversión sin autorización. */
+  inversion?: 'advertida' | 'limpio' | 'no_disponible';
   /** Segunda opinión de VirusTotal (solo en casos dudosos). */
   virustotal?: 'peligroso' | 'sospechoso' | 'limpio' | 'desconocido' | 'no_configurado' | 'no_consultado' | 'error';
   virustotalMotores?: number;
