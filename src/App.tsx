@@ -89,6 +89,8 @@ export default function App() {
   const ir = useCallback((destino: Pantalla) => {
     window.history.pushState({ pantalla: destino }, '');
     if (destino !== 'avisos') setGuiaAbierta(undefined);
+    // Al terminar («Listo») o volver al inicio, la próxima comprobación empieza en blanco.
+    if (destino === 'inicio') setTexto('');
     setPantalla(destino);
   }, []);
 
