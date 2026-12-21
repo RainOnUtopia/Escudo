@@ -11,18 +11,18 @@ Revisión de la funcionalidad y la seguridad del proyecto (GitHub, flujos, depen
 | Dependencias | `npm audit`: 0 fallos. Solo actualizaciones menores pendientes, que Dependabot propondrá. |
 | Servidor (API) | Correcto frente a origen falso, métodos, JSON roto, cuerpos grandes, SSRF y abuso (límite por IP). **Falso «listado» en enlaces de bit.ly** (hallazgo 2). |
 | App | Cabeceras de seguridad correctas, sin scripts ni peticiones a terceros, OCR y QR servidos desde la propia app, texto compartido fuera de la barra de direcciones. |
-| Funcionamiento real | Todas las pantallas funcionan en la web publicada. Un enlace de SEUR apuntaba a una dirección que no se pudo verificar (hallazgo 3). |
+| Funcionamiento real | Todas las pantallas funcionan en la web publicada. Un enlace de SEUR apuntaba a una dirección que no se pudo verificar (hallazgo 3). **Tiendas legítimas en rojo al revisar una compra** (hallazgo 4). |
 | Pruebas | 303 unitarias, 15 en navegador (con revisión de accesibilidad WCAG 2.2 AA) y medición de aciertos sin cambios. |
 
 ## Hallazgos
 
-### 1. Las tareas programadas de GitHub no se han ejecutado nunca · Importante · Pendiente (propietaria)
+### 1. Las tareas programadas de GitHub no se habían ejecutado nunca · Importante · Resuelto a mano
 
 La vigilancia diaria (`vigilancia.yml`), la guía semanal (`guias.yml`) y la búsqueda de huecos (`huecos.yml`) no tienen ninguna ejecución en GitHub Actions, aunque están en `main` desde el 20 de diciembre y hoy tocaban la vigilancia (6:43 UTC) y la guía (7:17 UTC). El análisis CodeQL y la CI sí funcionan porque se lanzan con cada cambio.
 
 Mientras no se ejecuten, nadie avisa si la web deja de funcionar o empeora la detección, y la guía de estafas no se actualiza sola.
 
-Qué hacer: en GitHub, **Actions → Vigilancia diaria → Run workflow** (y lo mismo con «Actualizar guía de estafas» y «Buscar huecos en la detección»). Si funcionan a mano, revisar al día siguiente que la ejecución programada aparece. Desde aquí no se pueden lanzar: la API de Actions está bloqueada para este asistente.
+Se lanzaron a mano el 21 de diciembre: las tres terminan bien (la guía se publicó sola y la búsqueda de huecos no encontró fallos). La vigilancia abrió el aviso #28, que llevó al hallazgo 4. Queda comprobar que mañana aparecen las ejecuciones programadas.
 
 ### 2. Un enlace de bit.ly sin destino conocido salía como «Aparece en una lista de webs de engaño» · Importante · Corregido
 
@@ -37,6 +37,19 @@ El enlace sigue avisando con «No se ve adónde lleva». Pruebas nuevas en `test
 ### 3. El botón de SEUR apuntaba a una dirección sin verificar · Leve · Corregido
 
 `https://www.seur.com/livetracking/` no se pudo comprobar (SEUR bloquea los navegadores automáticos). Ahora el botón lleva a la página principal oficial, `https://www.seur.com/`, donde está el buscador de envíos. Correos, GLS, MRW y DHL se comprobaron y funcionan.
+
+### 4. Tiendas legítimas en rojo al revisar una compra · Grave · Corregido
+
+En cuanto se lanzó la vigilancia diaria, el banco de tiendas reales marcó en **rojo** cinco tiendas españolas legítimas (Druni, Primor, Tiendanimal, Perfumes Club y Conforama). Comprobado en la web publicada con perfumesclub.com: «Mejor no compres aquí», aunque es una de las 100.000 webs más visitadas y existe desde hace 18 años. Además decía que la portada era «un anuncio que lleva a otra web» y ofrecía «Avisar a Google para que la bloquee».
+
+Causas y arreglos:
+- **Lectura de textos legales poco fiable.** «No dicen qué empresa vende» o «No da una dirección» suelen deberse a que no podemos leer bien su aviso legal, no a que falte. Unidas a «No conocemos esta tienda» y a señales leves (descuentos, prisa), sumaban rojo.
+  Ahora una web **reputada** (entre las 100.000 más visitadas según Tranco, con al menos 5 años de historia y sin ninguna marca en listas) no se llama «desconocida». Esos hallazgos de lectura cuentan como leves, y solo sale en rojo con una señal grave: listas de webs peligrosas, NIF inventado, sello falso o pago solo por transferencia.
+- **«Te manda a comprar a otra web».** Se activaba con «consultar disponibilidad», que también usan las tiendas con stock en tienda física. Ya no se activa si la página tiene su propio carrito o cesta.
+- **«Avisar a Google para que la bloquee»** en una compra solo aparece si hay una señal grave. Varias leves bastan para no comprar, pero no para acusar a una tienda de fraude.
+- El archivo de Internet a veces tarda más de 2,5 s (la vigilancia lo marcó). Ahora tiene 3,5 s, igual que el registro de dominios.
+
+Las tiendas sin reputación siguen igual: con las mismas señales salen en rojo (hay pruebas para los dos casos). La vigilancia de mañana dirá si queda alguna tienda legítima en rojo.
 
 ### Observaciones sin riesgo (no requieren cambios)
 

@@ -220,7 +220,11 @@ export function ResultadoCompra({ ir, enlace, textoOriginal, tienda, informe, co
 
       <PreguntarConfianza veredicto={textos.titulo} mensaje={textoOriginal || enlace.enlace} />
 
-      {v === 'rojo' && <Denunciar enlace={enlace.destino ?? enlace.enlace} texto={textoOriginal} />}
+      {/* Avisar a Google o a INCIBE solo con una señal grave: varias leves juntas bastan para
+          no comprar, pero no para acusar a una tienda de fraude. */}
+      {v === 'rojo' && evaluacion.senales.some((s) => s.gravedad === 'alta') && (
+        <Denunciar enlace={enlace.destino ?? enlace.enlace} texto={textoOriginal} />
+      )}
 
       <button className="boton boton-principal" onClick={() => ir('inicio')}>
         Listo

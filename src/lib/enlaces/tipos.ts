@@ -32,6 +32,11 @@ export interface AnalisisEnlace {
   comprobaciones: Comprobacion[];
   /** Si era un enlace acortado: la dirección a la que lleva de verdad. */
   destino?: string;
+  /**
+   * Webs muy visitadas (lista Tranco) con años de historia y sin ninguna marca de peligro.
+   * Una tienda falsa casi nunca reúne las dos cosas.
+   */
+  reputada?: boolean;
 }
 
 /** Respuesta de la función del servidor (/api/comprobar). */

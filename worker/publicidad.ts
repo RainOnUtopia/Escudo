@@ -79,8 +79,15 @@ export function detectarPublicidad(texto: string): IndicioPublicidad[] {
     }
     if (veces >= (regla.minimo ?? 1)) encontrados.push(regla.id);
   }
+  // «Consultar disponibilidad» también sale en tiendas normales (stock en tienda física).
+  // Si la página tiene su propio carrito, vende ella: no es un anuncio que lleva a otra web.
+  if (encontrados.includes('redirige-a-tienda') && CARRITO.test(t)) {
+    encontrados.splice(encontrados.indexOf('redirige-a-tienda'), 1);
+  }
   return encontrados;
 }
+
+const CARRITO = /\b(anadir (al carrito|a la cesta|a mi cesta)|agregar al carrito|add to (cart|bag|basket)|mi (carrito|cesta)|ver (el )?(carrito|cesta)|tu (carrito|cesta)|shopping (cart|bag))\b/;
 
 /**
  * Texto en el que buscar: el cuerpo sin scripts (sin quitar líneas repetidas, para

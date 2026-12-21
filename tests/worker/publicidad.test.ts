@@ -64,3 +64,12 @@ describe('/api/producto', () => {
   });
 
 });
+
+describe('«te manda a comprar a otra web»', () => {
+  it('no lo dice de una tienda con su propio carrito', () => {
+    expect(detectarPublicidad('Perfume 100 ml. Añadir a la cesta. Consultar disponibilidad en tienda. Mi cesta (0)')).not.toContain('redirige-a-tienda');
+  });
+  it('sí lo dice de un anuncio sin carrito', () => {
+    expect(detectarPublicidad('El mejor reloj del año. Comprobar disponibilidad. Será redirigido a la tienda oficial.')).toContain('redirige-a-tienda');
+  });
+});

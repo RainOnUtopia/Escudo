@@ -38,6 +38,8 @@ export interface EvaluacionCompra {
   comprobaciones: Comprobacion[];
   /** Frases cortas con lo que dice la página («Llega en 8 a 13 días»). */
   datosLeidos: string[];
+  /** Se trató como web reputada (muy visitada y con años de historia). */
+  reputada?: boolean;
 }
 
 /** Lo que sabemos de la página además de sus datos (si se pudo leer y si es publicidad). */
@@ -253,8 +255,11 @@ export function evaluarCompra(
   const oficialMarca = !tienda && enlace.comprobaciones.some((c) => c.id === 'oficial');
   const comprobaciones: Comprobacion[] = oficialMarca ? [...enlace.comprobaciones] : enlace.comprobaciones.filter((c) => c.id !== 'oficial');
 
-  if (oficialMarca) {
-    // Nada más que añadir: la comprobación «Es la web oficial de…» ya va en la lista.
+  // Web muy visitada y con años de historia: no se la llama «desconocida».
+  const reputada = !tienda && !oficialMarca && enlace.reputada === true;
+
+  if (oficialMarca || reputada) {
+    // Nada más que añadir: «Es la web oficial de…» o «Es una de las webs más visitadas…» ya van en la lista.
   } else if (tienda) {
     comprobaciones.unshift({ id: 'tienda-conocida', texto: `Es la web oficial de ${tienda.nombre}.` });
     if (tienda.tipo === 'mercado' || tienda.tipo === 'mixta') {
@@ -407,7 +412,10 @@ export function evaluarCompra(
       if (!senal) continue;
       // No repetir lo que ya se dijo con los datos del producto.
       if (hallazgo === 'envio-desde-asia' && senales.some((x) => x.id === 'envio-lejano' || x.id === 'envio-largo')) continue;
-      senales.push({ id: `condiciones-${hallazgo}`, ...senal });
+      // En una web reputada, lo que no encontramos al leer sus textos legales es poco fiable
+      // (páginas que no se dejan leer, datos en otra página): se avisa, pero sin alarma.
+      const gravedad = reputada && senal.gravedad === 'media' && DUDAS_DE_LECTURA.has(hallazgo) ? 'baja' : senal.gravedad;
+      senales.push({ id: `condiciones-${hallazgo}`, ...senal, gravedad });
     }
     const entrega = condiciones.entregaDiasMax;
     if (entrega !== null && entrega > 10 && entrega <= 20 && (datos?.entregaDiasMax ?? null) === null) {
@@ -427,7 +435,7 @@ export function evaluarCompra(
   if (!tienda && esTiendaLeida && sinPaginas) {
     senales.push({
       id: 'sin-condiciones',
-      gravedad: 'media',
+      gravedad: reputada ? 'baja' : 'media',
       titulo: 'No encontramos sus condiciones',
       detalle: 'No vemos dónde explica los envíos, las devoluciones ni qué empresa vende. Búscalo antes de pagar.',
     });
@@ -452,11 +460,26 @@ export function evaluarCompra(
 
   const ordenadas = [...senales].sort((a, b) => peso(a) - peso(b));
   return {
-    veredicto: veredictoCompra(ordenadas),
+    veredicto: reputada ? veredictoReputada(ordenadas) : veredictoCompra(ordenadas),
     senales: ordenadas,
     comprobaciones,
     datosLeidos: datos ? frasesDatos(datos) : [],
+    ...(reputada ? { reputada } : {}),
   };
+}
+
+/** Hallazgos de las condiciones que suelen deberse a no poder leer bien sus textos legales. */
+const DUDAS_DE_LECTURA = new Set(['sin-empresa', 'plantilla', 'correo-gratuito']);
+
+/**
+ * Web reputada (muy visitada y con años de historia): solo sale en rojo con una señal grave
+ * (listas de webs peligrosas, NIF inventado, sello falso, pago solo por transferencia…).
+ * Las señales leves, como «descuentos enormes», son normales en tiendas grandes.
+ */
+export function veredictoReputada(senales: Senal[]): Veredicto {
+  if (senales.some((s) => s.gravedad === 'alta')) return 'rojo';
+  if (senales.some((s) => s.gravedad === 'media' && s.id !== 'sin-datos')) return 'ambar';
+  return 'verde';
 }
 
 /**

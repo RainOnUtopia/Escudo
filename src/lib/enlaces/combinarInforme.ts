@@ -164,9 +164,16 @@ export function combinarInforme(
     (a, b) => ['alta', 'media', 'baja'].indexOf(a.gravedad) - ['alta', 'media', 'baja'].indexOf(b.gravedad),
   );
 
+  // Reputación: entre las webs más visitadas y con al menos 5 años de historia (fecha de alta
+  // o, sin ella, copias en el archivo de Internet), sin ninguna marca de peligro.
+  const desde = remoto.dominioCreado ?? remoto.archivadaDesde;
+  const aniosHistoria = desde ? (ahora.getTime() - new Date(desde).getTime()) / (365.25 * DIA_MS) : 0;
+  const reputada = remoto.popular === true && !algunaMarca && Number.isFinite(aniosHistoria) && aniosHistoria >= 5;
+
   return {
     ...local,
     ...(destino ? { destino } : {}),
+    ...(reputada ? { reputada } : {}),
     senales: ordenadas,
     comprobaciones,
     veredicto: calcularVeredicto(ordenadas, esOficial),
