@@ -31,7 +31,7 @@ Kit de ciberseguridad **gratuito** para que cualquier persona, sin conocimientos
 - **Primeros pasos:** tarjeta de bienvenida la primera vez y dos ejemplos inventados para practicar.
 - **Accesible:** botón «Escuchar el resultado» (voz del propio móvil) y botón «Aa» para agrandar la letra.
 - **Me han llamado:** el número (si se sabe) y seis preguntas de sí o no (¿te pidió un código?, ¿instalar algo?, ¿mover dinero?…). Avisa de números de pago, de ofertas comerciales que no llaman desde un 400 (obligatorio desde el 17 de octubre de 2026) y de que el número que se ve se puede falsificar. Todo se revisa en el móvil.
-- **Paquetería:** si un mensaje habla de un envío, botones a las webs oficiales de seguimiento (Correos, SEUR, GLS, MRW, DHL y «Mis pedidos» de Amazon) para comprobarlo sin usar el enlace del mensaje.
+- **Paquetería:** si un mensaje habla de un envío, botones a las webs oficiales de seguimiento (Correos, SEUR, GLS, MRW, DHL y Amazon) para comprobarlo sin usar el enlace del mensaje.
 - **SMS desde un móvil:** si un mensaje dice ser de un banco, una empresa de paquetería u otra marca y llega desde un número de móvil (o pide llamar a uno), avisa: las empresas envían sus SMS con su nombre. Si se pegó solo el texto, pregunta «¿Quién te lo envió?».
 - **Wallapop y Vinted:** avisa de «ya te he pagado, pulsa para cobrar», de enlaces o formularios aparte para el envío y de quien quiere seguir la conversación por WhatsApp.
 - **Opiniones sospechosas:** en las tiendas, avisa si todas las opiniones tienen 5 estrellas, si casi todas son del mismo día o si la nota es perfecta con muchísimas opiniones.

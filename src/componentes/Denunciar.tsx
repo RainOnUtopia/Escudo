@@ -45,7 +45,7 @@ export function Denunciar({ enlace, texto }: Props) {
       </div>
       <p className="nota">
         Se abre el formulario de Google o tu correo con todo preparado; no se envía nada hasta que tú lo decidas. Si has perdido
-        dinero, pulsa «Ya he pagado y algo va mal» o llama gratis al 017.
+        dinero, pulsa «Ya he pulsado o he dado mis datos» o llama gratis al 017.
       </p>
     </section>
   );

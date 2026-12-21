@@ -146,3 +146,16 @@ export const IconoCompartir = (p: Props) => (
     <path d="M8 12h.01M12 12h.01M16 12h.01" />
   </Svg>
 );
+
+export const IconoFlecha = (p: Props) => (
+  <Svg {...p}>
+    <path d="M9 6l6 6-6 6" />
+  </Svg>
+);
+
+export const IconoPaquete = (p: Props) => (
+  <Svg {...p}>
+    <path d="M21 8l-9-5-9 5v8l9 5 9-5V8z" />
+    <path d="M3 8l9 5 9-5M12 13v8M7.5 5.5l9 5" />
+  </Svg>
+);

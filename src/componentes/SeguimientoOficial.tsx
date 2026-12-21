@@ -26,7 +26,7 @@ const EMPRESAS: { nombre: string; url: string; claves: RegExp }[] = [
     claves: /\bdhl\b/,
   },
   {
-    nombre: 'Amazon (Mis pedidos)',
+    nombre: 'Amazon',
     url: 'https://www.amazon.es/gp/css/order-history',
     claves: /\bamazon\b/,
   },
@@ -62,7 +62,7 @@ export function SeguimientoOficial({ texto }: { texto: string }) {
         No uses el enlace del mensaje. Entra en la web oficial de la empresa y escribe el número de seguimiento que te dio la tienda donde
         compraste (lo encontrarás en su correo o en su app).
       </p>
-      <div className="lista-ejemplos">
+      <div className="lista-ejemplos dos-columnas">
         {ordenadas.map((e) => (
           <a key={e.nombre} className="enlace-guia" href={e.url} target="_blank" rel="noopener noreferrer">
             {e.nombre}
