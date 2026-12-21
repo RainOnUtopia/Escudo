@@ -2,6 +2,8 @@
 
 Kit de ciberseguridad **gratuito** para que cualquier persona, sin conocimientos técnicos, pueda comprobar si un mensaje, un enlace o una compra es de fiar.
 
+**Dirección oficial:** https://escudo.defensa.workers.dev — Defens@ nunca te pedirá datos personales, contraseñas ni pagos. Si una copia lo hace, no es la oficial.
+
 > Estado: versión 0.1 en desarrollo. Ya funciona el **comprobador de enlaces**.
 
 ## Qué hace ahora

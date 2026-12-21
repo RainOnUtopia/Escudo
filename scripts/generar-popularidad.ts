@@ -15,9 +15,10 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { inflateRawSync } from 'node:zlib';
 import { normalizar, trocear } from './generar-listas.ts';
+import { URL_PRODUCCION } from './produccion.ts';
 
 const FUENTE = process.env.FUENTE_POPULARIDAD ?? 'https://tranco-list.eu/top-1m.csv.zip';
-const PRODUCCION = process.env.URL_PRODUCCION || 'https://escudo.marlenecela94.workers.dev';
+const PRODUCCION = URL_PRODUCCION;
 const SALIDA = join('dist', 'popularidad');
 const LIMITE = 100_000;
 const BYTES_HUELLA = 8;

@@ -21,10 +21,11 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'tldts';
 import { FORMULARIOS, HOSTING_GRATUITO, MARCAS } from '../src/lib/enlaces/listas.ts';
+import { URL_PRODUCCION } from './produccion.ts';
 
 const FUENTE = process.env.FUENTE_LISTAS ?? 'https://raw.githubusercontent.com/Phishing-Database/Phishing.Database/master/phishing-domains-ACTIVE.txt';
 /** Web publicada, de donde se recuperan las listas actuales si la descarga falla. */
-const PRODUCCION = process.env.URL_PRODUCCION || 'https://escudo.marlenecela94.workers.dev';
+const PRODUCCION = URL_PRODUCCION;
 const SALIDA = join('dist', 'listas');
 const BYTES_HUELLA = 8;
 
