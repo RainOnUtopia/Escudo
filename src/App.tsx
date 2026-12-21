@@ -17,6 +17,7 @@ import { Privacidad } from './pantallas/Privacidad';
 import { Avisos } from './pantallas/Avisos';
 import { Resultado } from './pantallas/Resultado';
 import { Llamada } from './pantallas/Llamada';
+import { Contrasenas } from './pantallas/Contrasenas';
 import { ResultadoCompra } from './pantallas/ResultadoCompra';
 
 const CLAVE_LETRA = 'defensa:letra-grande';
@@ -254,6 +255,8 @@ export default function App() {
       );
     case 'llamada':
       return <Llamada ir={ir} />;
+    case 'contrasenas':
+      return <Contrasenas ir={ir} />;
     case 'estafado':
       return <Estafado ir={ir} />;
     case 'privacidad':

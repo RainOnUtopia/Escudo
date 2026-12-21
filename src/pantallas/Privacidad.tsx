@@ -17,6 +17,7 @@ export function Privacidad({ ir }: { ir: Navegar }) {
           <li>El texto de los mensajes que pegas. Se revisa en tu propio móvil y no se envía a ningún sitio.</li>
           <li>Las capturas de pantalla y las fotos de códigos QR que eliges: se leen en tu propio móvil y no se envían.</li>
           <li>En «Me han llamado», el número y tus respuestas: se revisan en tu propio móvil y no se envían.</li>
+          <li>Ninguna contraseña: Defens@ no te pide ni guarda contraseñas. La guía «Mis contraseñas» solo explica los pasos.</li>
           <li>Cuando pides ayuda a alguien de confianza, el mensaje lo envías tú, con tu WhatsApp o tu correo.</li>
           <li>Si eliges la letra grande, esa preferencia.</li>
         </ul>

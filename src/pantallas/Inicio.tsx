@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { IconoAprender, IconoCirculoAlerta, IconoEscudo, IconoLupa, IconoTelefono } from '../componentes/Iconos';
+import { IconoAprender, IconoCandado, IconoCirculoAlerta, IconoEscudo, IconoLupa, IconoTelefono } from '../componentes/Iconos';
 import { InstalarApp } from '../componentes/InstalarApp';
 
 const CLAVE_BIENVENIDA = 'defensa:bienvenida-vista';
@@ -86,6 +86,16 @@ export function Inicio({ ir, letraGrande, cambiarLetra }: Props) {
         <span>
           <strong>Me han llamado</strong>
           <span>Una llamada del banco, de un técnico o de alguien que te pide algo</span>
+        </span>
+      </button>
+
+      <button className="accion-secundaria" onClick={() => ir('contrasenas')}>
+        <span className="icono-chip" aria-hidden="true">
+          <IconoCandado tamano={28} color="var(--azul)" />
+        </span>
+        <span>
+          <strong>Mis contraseñas</strong>
+          <span>Deja de usar la misma contraseña para todo</span>
         </span>
       </button>
 

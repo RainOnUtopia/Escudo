@@ -35,6 +35,7 @@ Kit de ciberseguridad **gratuito** para que cualquier persona, sin conocimientos
 - **SMS desde un móvil:** si un mensaje dice ser de un banco, una empresa de paquetería u otra marca y llega desde un número de móvil (o pide llamar a uno), avisa: las empresas envían sus SMS con su nombre. Si se pegó solo el texto, pregunta «¿Quién te lo envió?».
 - **Wallapop y Vinted:** avisa de «ya te he pagado, pulsa para cobrar», de enlaces o formularios aparte para el envío y de quien quiere seguir la conversación por WhatsApp.
 - **Opiniones sospechosas:** en las tiendas, avisa si todas las opiniones tienen 5 estrellas, si casi todas son del mismo día o si la nota es perfecta con muchísimas opiniones.
+- **Mis contraseñas:** guía paso a paso (Android o iPhone) para usar el gestor de contraseñas que ya trae el móvil: cifrado en el dispositivo, revisión de contraseñas filtradas o repetidas, cambiar primero correo y banco, llaves de acceso y verificación en dos pasos de WhatsApp. Defens@ no pide ni guarda contraseñas: no tiene sentido guardarlas en una web, y la app enseña justo a no escribirlas en ninguna.
 - **Me han estafado:** pasos concretos según lo ocurrido (solo pulsé el enlace, di la tarjeta, di claves o un código, hice un pago o Bizum, instalé algo, di otra contraseña) y contacto con el 017 de INCIBE.
 - Se instala en el móvil como una app (PWA) y funciona sin conexión con las reglas locales.
 
