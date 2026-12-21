@@ -4,9 +4,9 @@ Kit de ciberseguridad **gratuito** para que cualquier persona, sin conocimientos
 
 **Dirección oficial:** https://escudo.defensa.workers.dev — Defens@ nunca te pedirá datos personales, contraseñas ni pagos. Si una copia lo hace, no es la oficial.
 
-> Estado: versión 0.1 en desarrollo. Ya funciona el **comprobador de enlaces**.
+> Estado: en uso. Comprueba mensajes, enlaces, compras online y llamadas; incluye guías de contraseñas y ajustes del móvil.
 
-## Qué hace ahora
+## Qué hace
 
 - **Comprobar algo sospechoso:** pegas un SMS, un WhatsApp, un correo o un enlace y recibes un semáforo (rojo, ámbar o verde), los motivos y qué hacer.
 - **Revisar una compra:** pegas el enlace de un producto de cualquier tienda (grande, pequeña o desconocida) y la app lee la página por ti: precio, plazo de entrega, formas de pago, vendedor y opiniones, explicados en frases sencillas, con consejos antes de pagar. Si la web no es una tienda, se muestra el resultado normal del enlace y no se usa la IA.
@@ -19,6 +19,10 @@ Kit de ciberseguridad **gratuito** para que cualquier persona, sin conocimientos
 - **Huecos en la detección:** cada semana se copian los mensajes de ejemplo de los avisos de INCIBE y se comprueba que la app los detecta; si alguno se escapa, se abre un aviso en GitHub.
 - **Códigos QR:** se hace una foto al código (parquímetro, multa, cartel) y se revisa adónde lleva antes de abrirlo; también si aparece dentro de una captura. Avisa si el código pide pagar con criptomonedas. Se lee en el móvil.
 - **Estafas de inversión:** las webs que el supervisor financiero de Australia (ASIC) incluye en su lista pública de alertas a inversores salen en rojo.
+- **Enlace que no es de la entidad:** si el mensaje dice ser de un banco, una empresa de paquetería o un organismo (Seguridad Social, DGT…) y el enlace lleva a otra web, avisa.
+- **Chollos imposibles y falsos cargos:** un iPhone o una Thermomix «por 9,99 €», o un «cargo de PayPal / renovación de Norton» que pide llamar a un número.
+- **Sin conexión:** si no se han podido consultar las listas de webs peligrosas, el resultado no sale en verde, sino «No hemos podido comprobarlo del todo».
+- **Webs reputadas:** las tiendas muy visitadas y con años de historia no salen en rojo por detalles leves (descuentos, textos legales que no se dejan leer); sí con señales graves.
 - **Remitentes de correo:** avisa si un mensaje dice ser de una marca o de un «servicio oficial» pero escribe desde Gmail, Hotmail u Outlook.
 - **Avisar para proteger a otros:** en los resultados en rojo, botones para avisar a Google Safe Browsing y a INCIBE-CERT con todo preparado (nada se envía solo).
 - **Compras con pocas garantías:** con 0–2 opiniones, si la tienda no deja leer su página o si una tienda desconocida no confirma ni plazo de devolución ni empresa, nunca sale en verde.
@@ -56,6 +60,11 @@ El comprobador combina dos capas:
 | Phishing.Database (MIT) | ~385.000 webs de engaño activas | Nada sale del servidor: la lista va dentro de la app |
 | VirusTotal (API pública, no comercial) | Opinión de decenas de antivirus | Solo el nombre de la web, nunca el enlace; nunca se pide un análisis nuevo |
 | RDAP | Antigüedad de la web | Solo el dominio |
+| Archivo de Internet (Wayback Machine) | Antigüedad de las webs .es | Solo el dominio |
+| Lista Tranco | Si es una de las 100.000 webs más visitadas | Nada sale del servidor: la lista va dentro de la app |
+| ASIC (Australia) | Webs de inversión fraudulentas | Nada sale del servidor: la lista va dentro de la app |
+| Confianza Online | Si el sello de confianza es real | Solo el nombre de la web |
+| Cloudflare Workers AI | Leer los datos del producto en la página de una tienda | El texto de esa página, no el del usuario |
 
 No se usan OpenPhish (sus condiciones no permiten usar su lista para detección sin permiso escrito), PhishTank (no admite registros nuevos) ni urlscan.io (sus análisis pueden ser públicos).
 
@@ -71,7 +80,7 @@ Para no acusar a webs legítimas, de la lista se quitan las plataformas grandes 
 
 ## Calidad y vigilancia
 
-- **Aciertos medidos** en cada cambio con una batería de 85 mensajes inventados: ver [docs/aciertos.md](docs/aciertos.md).
+- **Aciertos medidos** en cada cambio con una batería de 155 mensajes inventados (75 estafas y 80 normales): ver [docs/aciertos.md](docs/aciertos.md).
 - **Pruebas**: unitarias y de robustez (`npm test`) y en navegador con Playwright (`npm run test:e2e`), incluida accesibilidad (axe) y la política de seguridad.
 - **Vigilancia diaria** (`.github/workflows/vigilancia.yml`): comprueba la web publicada, las claves, que Google Safe Browsing responde y que las listas y los avisos se han renovado. Si algo falla abre un aviso en GitHub (te llega por correo) y lo cierra solo cuando se arregla.
 

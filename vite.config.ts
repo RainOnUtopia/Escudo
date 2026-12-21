@@ -37,6 +37,8 @@ export default defineConfig({
     analiticas(),
     VitePWA({
       registerType: 'autoUpdate',
+      // Registrar el service worker sin bloquear el primer dibujo de la página.
+      injectRegister: 'script-defer',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
         name: 'Defens@ — ¿Esto es de fiar?',

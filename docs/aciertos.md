@@ -4,8 +4,8 @@ Medición automática del análisis que hace la app **en el móvil, sin servidor
 
 | | Mensajes | Rojo | Ámbar | Verde |
 | --- | --- | --- | --- | --- |
-| Estafas | 45 | 39 (87 %) | 6 (13 %) | 0 (0 %) |
-| Mensajes normales | 40 | 0 (0 %) | 0 (0 %) | 40 (100 %) |
+| Estafas | 75 | 62 (83 %) | 13 (17 %) | 0 (0 %) |
+| Mensajes normales | 80 | 0 (0 %) | 0 (0 %) | 80 (100 %) |
 
 - **Estafas detectadas** (rojo o ámbar): 100 %.
 - **Falsos avisos** (mensajes normales en rojo o ámbar): 0 %.

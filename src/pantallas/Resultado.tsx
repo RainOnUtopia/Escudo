@@ -55,6 +55,12 @@ const TEXTOS: Record<Veredicto, { etiqueta: string; titulo: string; resumen: (n:
   },
 };
 
+const TEXTO_INCOMPLETO = {
+  etiqueta: 'Sin terminar',
+  titulo: 'No hemos podido comprobarlo del todo',
+  resumen: () => 'La dirección no tiene señales raras, pero no hemos podido consultar las listas de webs peligrosas. Vuelve a intentarlo cuando tengas conexión.',
+};
+
 const PASOS: Record<Veredicto, { titulo: string; texto?: string }[]> = {
   rojo: [
     { titulo: 'No pulses el enlace' },
@@ -93,8 +99,10 @@ export function Resultado({ ir, analisis: analisisEnlace, mensaje, totalEnlaces,
   const pasos = soloTexto ? PASOS_TEXTO : PASOS;
   const guia = analisis.veredicto !== 'verde' ? guiaParaSenales(analisis.senales) : undefined;
 
-  const v = analisis.veredicto;
-  const textos = TEXTOS[v];
+  // Sin las listas de webs peligrosas no se puede decir «sin peligro»: solo se ha mirado la dirección.
+  const incompleto = analisis.veredicto === 'verde' && sinListas && !soloTexto && !consultando;
+  const v: Veredicto = incompleto ? 'ambar' : analisis.veredicto;
+  const textos = incompleto ? TEXTO_INCOMPLETO : TEXTOS[v];
   // Solo si se pegó un mensaje (no un enlace suelto) que nombra una empresa u organismo.
   const entidad = textoOriginal.trim().split(/\s+/).length >= 4 ? entidadNombrada(textoOriginal) : null;
   const graves = analisis.senales.filter((s) => s.gravedad === 'alta').length || analisis.senales.length;
@@ -124,7 +132,7 @@ export function Resultado({ ir, analisis: analisisEnlace, mensaje, totalEnlaces,
         />
       )}
 
-      {sinListas && !soloTexto && (
+      {sinListas && !soloTexto && !incompleto && (
         <p className="nota" role="status">
           No hemos podido consultar las listas de webs peligrosas (puede que no haya conexión). Este resultado se basa
           solo en la dirección del enlace.

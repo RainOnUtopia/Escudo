@@ -29,6 +29,10 @@ export function Privacidad({ ir }: { ir: Navegar }) {
         <ul className="lista-datos">
           <li>Solo los enlaces, sin el resto del mensaje.</li>
           <li>
+            Si el enlace está acortado (por ejemplo, bit.ly), nuestro servidor lo sigue para ver adónde lleva, sin que se abra en
+            tu móvil.
+          </li>
+          <li>
             Se consultan en listas de webs peligrosas (Google Safe Browsing y URLhaus) y en el registro público de dominios.
           </li>
           <li>
@@ -47,7 +51,12 @@ export function Privacidad({ ir }: { ir: Navegar }) {
           </li>
           <li>
             Si el enlace es de una tienda, nuestro servidor lee esa página y sus condiciones (envíos, devoluciones, aviso legal) para
-            resumirte el envío, el precio, las formas de pago y las garantías.
+            resumirte el envío, el precio, las formas de pago y las garantías. El texto de esa página lo resume una inteligencia
+            artificial que funciona en Cloudflare, donde está alojada la app (Cloudflare Workers AI).
+          </li>
+          <li>
+            Como cualquier web, el servidor recibe la dirección IP de tu conexión. Solo se usa unos minutos, en memoria, para
+            evitar abusos (por ejemplo, demasiadas consultas seguidas), y no se guarda.
           </li>
         </ul>
       </section>

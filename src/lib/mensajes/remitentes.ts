@@ -3,6 +3,8 @@
  * El dominio ya se revisa como un enlace; aquí se mira lo que eso no ve: una empresa
  * que dice escribir desde Gmail, Hotmail u Outlook.
  */
+import { parse } from 'tldts';
+import { extraerEnlaces } from '../enlaces/extraerEnlaces';
 import { MARCAS } from '../enlaces/listas';
 import type { Senal } from '../enlaces/tipos';
 
@@ -112,4 +114,45 @@ export function senalesRemitenteMovil(texto: string): Senal[] {
           detalle: 'Una empresa o un organismo no te pediría llamar o escribir a un móvil normal. Usa el teléfono de su web oficial.',
         },
   ];
+}
+
+/* ---------- Dice ser de una entidad, pero el enlace es de otra web ---------- */
+
+const OFICIALES_MARCAS = new Set(MARCAS.flatMap((m) => m.oficiales));
+const CLAVES_MARCAS = MARCAS.flatMap((m) => m.claves);
+
+/**
+ * «Seguridad Social: renueve su tarjeta en tse-renovacion.es». Si el enlace lleva el nombre
+ * de la marca, ya lo avisa la revisión del enlace («Se hace pasar por…»). Aquí se ve lo que
+ * esa revisión no puede: un enlace a una web cualquiera en un mensaje que dice ser oficial.
+ * No avisa si el enlace es la web oficial de cualquier marca conocida (p. ej. una tienda que
+ * manda el seguimiento de la empresa de paquetería).
+ */
+export function senalesEnlaceNoOficial(texto: string): Senal[] {
+  // La entidad la tiene que nombrar el texto, no la dirección del enlace (share.google, bbva.es…).
+  const sinEnlaces = texto.slice(0, 5000).replace(/\S*[a-z0-9-]\.[a-z]{2,}\S*/gi, ' ');
+  if (sinEnlaces.trim().split(/\s+/).length < 4) return [];
+  const entidad = entidadNombrada(sinEnlaces);
+  if (!entidad) return [];
+  for (const enlace of extraerEnlaces(texto)) {
+    let host: string;
+    try {
+      host = new URL(/^https?:\/\//i.test(enlace) ? enlace : `https://${enlace}`).hostname.toLowerCase();
+    } catch {
+      continue;
+    }
+    const dominio = parse(host).domain ?? host;
+    if (OFICIALES_MARCAS.has(dominio)) continue;
+    const sinPuntos = host.replace(/[^a-z0-9]/g, '');
+    if (CLAVES_MARCAS.some((c) => c.length >= 4 && sinPuntos.includes(c))) continue; // Lo avisa la revisión del enlace.
+    return [
+      {
+        id: 'mensaje-enlace-no-oficial',
+        gravedad: 'media',
+        titulo: `Dice ser de ${entidad}, pero el enlace no es de su web`,
+        detalle: `El enlace lleva a ${dominio}, que no es la web oficial. Entra tú en la app o la web oficial, sin usar el enlace.`,
+      },
+    ];
+  }
+  return [];
 }

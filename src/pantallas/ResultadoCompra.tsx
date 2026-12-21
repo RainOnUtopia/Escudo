@@ -58,13 +58,13 @@ function frasesCondiciones(c: InformeCondiciones | null): string[] {
   if (c.entregaDiasMax !== null) frases.push(`Entrega: hasta ${c.entregaDiasMax} días`);
   if (c.hallazgos.includes('sin-cancelacion')) frases.push('Cancelación: no dejan cancelar el pedido');
   if (c.hallazgos.includes('empresa-ok')) frases.push('Empresa: identificada');
-  else if (c.hallazgos.includes('sin-empresa')) frases.push('Empresa: no la indican');
+  else if (c.hallazgos.includes('sin-empresa')) frases.push('Empresa: no la hemos encontrado');
   return frases;
 }
 
 const CONSEJOS = [
   'Paga con tarjeta o PayPal. Nunca por transferencia ni Bizum a una tienda.',
-  'Haz una captura de pantalla del anuncio antes de pagar.',
+  'Haz una captura de pantalla del producto y del precio antes de pagar.',
   'Si no llega o no es lo que anunciaban, reclama a la tienda y, si no responde, a tu banco o a PayPal.',
 ];
 
@@ -253,7 +253,7 @@ export function ResultadoCompra({ ir, enlace, textoOriginal, tienda, informe, co
 function mensajeSinDatos(informe: InformeProducto | null): string {
   const mira = 'Mira tú en la página el precio, cuánto tarda el envío y cómo se paga.';
   if (!informe) return `No hemos podido conectar para leer la página. ${mira}`;
-  if ((informe.publicidad?.length ?? 0) > 0 && !informe.datos) {
+  if (informe.publicidad?.includes('redirige-a-tienda') && !informe.datos) {
     return 'Esta página es un anuncio: no vende directamente, sino que te lleva a otra web para comprar. Antes de pagar, revisa también esa otra web con Defens@.';
   }
   if (informe.estadoPagina === 'bloqueada') return `Esta tienda no deja que leamos su página. ${mira}`;

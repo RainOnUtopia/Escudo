@@ -141,3 +141,31 @@ describe('Compraventa entre particulares (Wallapop, Vinted)', () => {
     expect(ids('Mira el anuncio en wallapop.com/item/sofa-123, te gusta?')).not.toContain('segunda-mano-envio');
   });
 });
+
+describe('dice ser una entidad, pero el enlace es de otra web', () => {
+  it('avisa si el enlace no es de la web oficial', () => {
+    expect(ids('Seguridad Social: su tarjeta sanitaria europea caduca. Renuévela aquí: tse-renovacion.es/form')).toContain('enlace-no-oficial');
+  });
+  it('no avisa si el enlace es la web oficial de otra empresa conocida', () => {
+    expect(ids('Amazon: tu pedido lo entrega Correos. Síguelo en https://www.correos.es/es/es/herramientas/localizador/envios')).not.toContain('enlace-no-oficial');
+  });
+  it('no avisa si es su propia web', () => {
+    expect(ids('BBVA: consulta las novedades en https://www.bbva.es')).not.toContain('enlace-no-oficial');
+  });
+});
+
+describe('avisos normales que no son prisa ni piden dinero', () => {
+  it.each([
+    'Glovo: Tu pedido está en camino. El repartidor llegará en 10 minutos.',
+    'DGT: Recuerde que su permiso de conducir caduca el 03/03.',
+    'Santander: Has recibido un Bizum de 15,00 EUR de LAURA.',
+  ])('%s', (m) => {
+    expect(analizarMensaje(m).veredicto).toBe('verde');
+  });
+});
+
+describe('la entidad la nombra el texto, no el enlace', () => {
+  it('no avisa por un enlace de share.google junto a otro enlace', () => {
+    expect(ids('lp.ratgeber-gadgets.com/fgu-adv-es-v9?rtkcid=6aee326a https://share.google/PO6GlRNQWc3zSxyLR')).not.toContain('enlace-no-oficial');
+  });
+});
