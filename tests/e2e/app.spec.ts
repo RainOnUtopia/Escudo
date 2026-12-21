@@ -267,3 +267,13 @@ test('«Revisa tu móvil»: se marcan los puntos y se recuerdan', async ({ page 
   await page.getByRole('button', { name: 'Android', exact: true }).click();
   await expect(page.getByRole('checkbox', { name: /Play Protect está activado/ })).toBeChecked();
 });
+
+test('sin poder consultar las listas, un enlace no sale en verde', async ({ page }) => {
+  await page.route('**/api/comprobar', (r) => r.abort('internetdisconnected'));
+  await page.goto('/');
+  await page.getByRole('button', { name: /Comprobar algo/ }).click();
+  await page.getByLabel('Pega aquí el mensaje o el enlace').fill('Mira esto https://www.ejemplo-de-prueba.com/pagina');
+  await page.getByRole('button', { name: 'Comprobar', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('No hemos podido comprobarlo del todo');
+  await accesible(page);
+});

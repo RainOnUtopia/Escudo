@@ -1,7 +1,7 @@
 import { calcularVeredicto } from '../enlaces/analizarEnlace';
 import { sinTildes } from '../enlaces/punycode';
 import type { Senal, Veredicto } from '../enlaces/tipos';
-import { senalesRemitente, senalesRemitenteMovil } from './remitentes';
+import { senalesEnlaceNoOficial, senalesRemitente, senalesRemitenteMovil } from './remitentes';
 import { senalesIban, senalesPagoCripto, senalesTelefono } from './telefonosYCuentas';
 
 /**
@@ -92,7 +92,7 @@ const REGLAS: Regla[] = [
     detalle: 'Nadie puede garantizar ganancias. Las «inversiones» con beneficios asegurados son siempre un engaño.',
     condiciones: [
       /\b(invierte|invertir|inversion|bitcoin|cripto|criptomoneda|trading|forex|rentabilidad|ganancias|beneficios|ingresos)\b/,
-      /\b(garantizad[oa]s?|asegurad[oa]s?|sin riesgo|diari[oa]s?|al dia|cada dia|semanal(es)?|\d+ ?% (al|cada|mensual|diario|semanal))\b/,
+      /\b(garantizad[oa]s?|asegurad[oa]s?|sin riesgo|diari[oa]s?|al dia|cada dia|semanal(es)?|al mes|cada mes|mensuales|famos[oa]s|duplica|multiplica|\d+ ?% (al|cada|mensual|diario|semanal))\b/,
     ],
   },
   {
@@ -101,7 +101,7 @@ const REGLAS: Regla[] = [
     titulo: 'Te pide dinero',
     detalle: 'Si alguien te pide un Bizum o una transferencia por mensaje, confírmalo antes llamando tú a esa persona.',
     // «Has recibido 15 € de Ana» es un aviso de cobro, no una petición.
-    excepto: /\b(has recibido|te han (enviado|pagado)|te ha (enviado|pagado)) \d/,
+    excepto: /\b(has recibido|hemos recibido|te han (enviado|pagado|hecho)|te ha (enviado|pagado|hecho)|se (te )?ha (abonado|ingresado))\b/,
     condiciones: [
       /\b(bizum|transferencia|ingresa|ingresar|ingreso|presta|prestame|dejame dinero|envia(me)? dinero|necesito dinero|necesito que me (pagues|hagas)|haz(me)? (un|el) pago|fes(-me)? un bizum)\b/,
     ],
@@ -152,7 +152,8 @@ const REGLAS: Regla[] = [
     // Los códigos de un solo uso caducan en minutos: no es una prisa sospechosa.
     excepto: /\b(codigo|clave)\b[^.]{0,40}\bes:? \d{4,8}\b/,
     condiciones: [
-      /\b(urgente|urgent|inmediatamente|de inmediato|cuanto antes|hoy mismo|ultimo aviso|ultima oportunidad|en las proximas \d+ ?h|en \d+ ?(h|horas|minutos)|antes de las \d|\d+ ?h para|caduca|expira|ara mateix|avui mateix)\b/,
+      // «Llegará en 10 minutos» o «caduca el 03/03» son avisos normales; la prisa es un plazo para actuar.
+      /\b(urgente|urgent|urgentemente|inmediatamente|de inmediato|cuanto antes|hoy mismo|ultimo aviso|ultima oportunidad|en las proximas \d+ ?h|(antes de|en un plazo de|dispone de|tiene|solo) \d+ ?(h|horas|minutos)|antes de las \d|\d+ ?h para|(caduca|expira|vence) (hoy|manana|en \d+ ?(h|horas|minutos))|ara mateix|avui mateix)\b/,
     ],
   },
   {
@@ -188,13 +189,36 @@ const REGLAS: Regla[] = [
     ],
   },
   {
+    // «iPhone 16 por 9,99 €»: nadie regala un producto caro. Es el gancho de una tienda falsa.
+    id: 'chollo-imposible',
+    gravedad: 'media',
+    titulo: 'Un producto caro a un precio imposible',
+    detalle: 'Nadie vende un móvil, una consola o un electrodoméstico caro por unos pocos euros. Es el gancho de una tienda falsa.',
+    condiciones: [
+      /\b(iphone|ipad|macbook|apple watch|airpods|samsung galaxy|galaxy s\d+|playstation|ps5|xbox|nintendo switch|dyson|thermomix|televisor|smart tv|portatil)\b/,
+      /\b(por|a|solo|precio:?) \d{1,2}([,.]\d{1,2})? ?(€|eur|euros)/,
+    ],
+  },
+  {
+    // Cargo o renovación falsos con un teléfono: al llamar, piden datos o instalar un programa.
+    id: 'llamar-por-cargo',
+    gravedad: 'alta',
+    titulo: 'Te pide llamar por un cargo que no reconoces',
+    detalle: 'Es un engaño habitual: al llamar, te piden datos de la tarjeta o que instales un programa. Revisa tus compras entrando tú en la app o la web oficial.',
+    condiciones: [
+      /\b(paypal|amazon|apple|icloud|microsoft|windows|norton|mcafee|avast|antivirus|netflix|geek squad)\b/,
+      /\b(cargo|cobro|renovad[oa]|renovacion|suscripcion|compra|pedido)\b/,
+      /\b(llame|llama|llamar|contacte|contacta|telefono|tel)\b[^.]{0,40}\d{3}/,
+    ],
+  },
+  {
     id: 'trabajo-facil',
     gravedad: 'media',
     titulo: 'Ofrece un trabajo demasiado fácil',
     detalle: 'Las ofertas que pagan mucho por dar «me gusta» o por trabajar desde el móvil suelen acabar pidiéndote dinero.',
     condiciones: [
-      /\b(trabajo|empleo|oferta laboral|reclutador|recruiter|feina|buscamos personal|se busca personal|buscamos colaboradores|personal para)\b/,
-      /\b(desde casa|desde el movil|al dia|por dia|diarios|me gusta|likes|resenas|sin experiencia|\d+ ?€ ?(al|por) dia)\b/,
+      /\b(trabajo|empleo|oferta laboral|reclutador|recruiter|feina|buscamos personal|se busca personal|buscamos colaboradores|personal para|gana dinero|ganar dinero|dinero extra|ingresos extra)\b/,
+      /\b(desde casa|desde el movil|al dia|por dia|diarios|pago diario|me gusta|likes|resenas|valorando|valorar (hoteles|productos|apps|aplicaciones)|sin experiencia|telegram|\d+ ?€ ?(al|por) dia)\b/,
     ],
   },
 ];
@@ -210,7 +234,7 @@ export function analizarMensaje(texto: string): AnalisisMensaje {
   // (sin expresiones que retrocedan, que se volverían lentísimas con textos raros).
   const palabras = normalizado.split(' ').filter((p) => p && !/\.[a-z]{2,}/.test(p.slice(0, 300)));
   // Teléfonos y cuentas se miran siempre: alguien puede pegar solo un número.
-  const extra = [...senalesTelefono(texto, normalizado), ...senalesIban(texto), ...senalesRemitente(texto), ...senalesRemitenteMovil(texto), ...senalesPagoCripto(texto)];
+  const extra = [...senalesTelefono(texto, normalizado), ...senalesIban(texto), ...senalesRemitente(texto), ...senalesRemitenteMovil(texto), ...senalesEnlaceNoOficial(texto), ...senalesPagoCripto(texto)];
   if (palabras.length < 3) return { veredicto: calcularVeredicto(extra, false), senales: extra };
 
   const senales: Senal[] = REGLAS.filter((regla) => regla.condiciones.every((c) => c.test(normalizado)) && !regla.excepto?.test(normalizado)).map(

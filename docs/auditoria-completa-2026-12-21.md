@@ -85,3 +85,15 @@ Las tiendas sin reputación siguen igual: con las mismas señales salen en rojo 
 - Ejecutar a mano los flujos programados (hallazgo 1).
 - Los colaboradores, claves de despliegue y aplicaciones con acceso al repositorio (la API no lo permite): revisarlos según `docs/configuracion-github.md`.
 - El panel de Cloudflare (miembros, tokens, registros).
+
+## Segunda revisión completa (21-12-2026, tarde)
+
+| # | Hallazgo | Corrección |
+| --- | --- | --- |
+| 1 | Con 70 mensajes nuevos (40 normales y 30 estafas), 5 normales salían en ámbar (Bizum o transferencia **recibidos**, «caduca el 03/03», «llega en 10 minutos», «en 48 h») y 5 estafas en verde (inversión en bitcoin, trabajo «valorando hoteles» por Telegram, iPhone a 9,99 €, falso cargo de PayPal y renovación de Norton que piden llamar). | Reglas ajustadas (`prisa`, `pide-dinero`, `trabajo-facil`, `inversion-milagro`) y nuevas (`chollo-imposible`, `llamar-por-cargo`, `mensaje-enlace-no-oficial`: dice ser de un organismo o empresa y el enlace es de otra web). Los 70 mensajes pasan a la batería fija: 155 mensajes, 100 % de estafas detectadas y 0 % de falsos avisos. |
+| 2 | Sin conexión con las listas de webs peligrosas, un enlace salía en verde («Sin peligro detectado») aunque solo se había mirado la dirección. | Ahora sale en ámbar: «No hemos podido comprobarlo del todo». Prueba en navegador añadida. |
+| 3 | En producción, la portada de perfumesclub.com (ya en verde tras #29) decía «Esta página es un anuncio» y «No dicen qué empresa vende». | El texto de anuncio solo sale si la página lleva a comprar a otra web; en webs reputadas se dice «No hemos encontrado…» en vez de acusar a la tienda. |
+| 4 | Lighthouse (móvil): rendimiento 91, SEO 91 (faltaba `robots.txt`), registro del service worker bloqueaba el primer dibujo. | `robots.txt` y registro diferido: rendimiento 94, accesibilidad 100, buenas prácticas 100, SEO 100. |
+| 5 | La pantalla y la política de privacidad no mencionaban el seguimiento de enlaces acortados, la IA de Cloudflare, el uso de la IP para el límite de consultas, archive.org ni Confianza Online. README con «versión 0.1» y cifras viejas. | Textos actualizados y tabla de fuentes completa. |
+
+Pruebas: tipos, 318 unitarias, aciertos, build y 16 en navegador (con accesibilidad) correctas. Textos hostiles (miles de cifras, enlaces o emojis) se analizan en menos de 250 ms.

@@ -38,7 +38,7 @@ Documentación: [modelo de amenazas](modelo-de-amenazas.md), [auditoría general
 ## Resultados medidos
 
 - **Pruebas:** más de 180 pruebas unitarias y de robustez, y 7 pruebas en navegador con accesibilidad y política de seguridad, en cada cambio.
-- **Aciertos** con una batería propia de 85 mensajes: ver [aciertos](aciertos.md). Es una batería escrita por el proyecto, así que la cifra real será menor.
+- **Aciertos** con una batería propia de 155 mensajes: ver [aciertos](aciertos.md). Es una batería escrita por el proyecto, así que la cifra real será menor.
 - **Coste:** 0 € (salvo un dominio propio opcional).
 
 ## Qué aprendí

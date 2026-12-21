@@ -414,8 +414,11 @@ export function evaluarCompra(
       if (hallazgo === 'envio-desde-asia' && senales.some((x) => x.id === 'envio-lejano' || x.id === 'envio-largo')) continue;
       // En una web reputada, lo que no encontramos al leer sus textos legales es poco fiable
       // (páginas que no se dejan leer, datos en otra página): se avisa, pero sin alarma.
-      const gravedad = reputada && senal.gravedad === 'media' && DUDAS_DE_LECTURA.has(hallazgo) ? 'baja' : senal.gravedad;
-      senales.push({ id: `condiciones-${hallazgo}`, ...senal, gravedad });
+      if (reputada && DUDAS_DE_LECTURA.has(hallazgo)) {
+        senales.push({ id: `condiciones-${hallazgo}`, ...senal, ...(DUDAS_REPUTADA[hallazgo] ?? {}), gravedad: 'baja' });
+        continue;
+      }
+      senales.push({ id: `condiciones-${hallazgo}`, ...senal });
     }
     const entrega = condiciones.entregaDiasMax;
     if (entrega !== null && entrega > 10 && entrega <= 20 && (datos?.entregaDiasMax ?? null) === null) {
@@ -469,7 +472,19 @@ export function evaluarCompra(
 }
 
 /** Hallazgos de las condiciones que suelen deberse a no poder leer bien sus textos legales. */
-const DUDAS_DE_LECTURA = new Set(['sin-empresa', 'plantilla', 'correo-gratuito']);
+const DUDAS_DE_LECTURA = new Set(['sin-empresa', 'sin-domicilio', 'plantilla', 'correo-gratuito']);
+
+/** En webs reputadas, se dice que no lo hemos encontrado, no que la tienda lo oculte. */
+const DUDAS_REPUTADA: Record<string, { titulo: string; detalle: string }> = {
+  'sin-empresa': {
+    titulo: 'No hemos encontrado qué empresa vende',
+    detalle: 'Puede que no hayamos podido leer su aviso legal. Antes de pagar, búscalo al pie de su web.',
+  },
+  'sin-domicilio': {
+    titulo: 'No hemos encontrado su dirección',
+    detalle: 'Puede que no hayamos podido leer su aviso legal. Antes de pagar, búscala al pie de su web.',
+  },
+};
 
 /**
  * Web reputada (muy visitada y con años de historia): solo sale en rojo con una señal grave
