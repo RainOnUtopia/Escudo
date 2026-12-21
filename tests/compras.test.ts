@@ -270,3 +270,19 @@ describe('opiniones sospechosas', () => {
     expect(r.senales.map((s) => s.id)).not.toContain('opiniones-sospechosas');
   });
 });
+
+describe('web oficial de una marca sin ficha de tienda', () => {
+  it('no la llama «desconocida» aunque la página no se deje leer', () => {
+    const r = evaluarCompra(analizarEnlace('https://www.decathlon.es/es/p/zapatillas-123')!, null, undefined, { estadoPagina: 'bloqueada' });
+    const ids = r.senales.map((s) => s.id);
+    expect(ids).not.toContain('tienda-desconocida');
+    expect(ids).not.toContain('sin-datos');
+    expect(r.comprobaciones.map((c) => c.texto)).toContain('Es la web oficial de Decathlon.');
+    expect(r.veredicto).toBe('verde');
+  });
+
+  it('una copia con el nombre de la marca sigue siendo desconocida', () => {
+    const r = evaluarCompra(analizarEnlace('https://decathlon-outlet-es.shop/p/123')!, null, undefined, { estadoPagina: 'bloqueada' });
+    expect(r.veredicto).not.toBe('verde');
+  });
+});

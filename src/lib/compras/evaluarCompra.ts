@@ -248,9 +248,14 @@ export function evaluarCompra(
 ): EvaluacionCompra {
   // Las señales del enlace (acortadores, terminaciones raras…) también cuentan.
   const senales: Senal[] = [...enlace.senales];
-  const comprobaciones: Comprobacion[] = enlace.comprobaciones.filter((c) => c.id !== 'oficial');
+  // Web oficial de una marca conocida (Decathlon, IKEA, MediaMarkt…) sin ficha de tienda propia:
+  // se trata como tienda conocida, no como «desconocida».
+  const oficialMarca = !tienda && enlace.comprobaciones.some((c) => c.id === 'oficial');
+  const comprobaciones: Comprobacion[] = oficialMarca ? [...enlace.comprobaciones] : enlace.comprobaciones.filter((c) => c.id !== 'oficial');
 
-  if (tienda) {
+  if (oficialMarca) {
+    // Nada más que añadir: la comprobación «Es la web oficial de…» ya va en la lista.
+  } else if (tienda) {
     comprobaciones.unshift({ id: 'tienda-conocida', texto: `Es la web oficial de ${tienda.nombre}.` });
     if (tienda.tipo === 'mercado' || tienda.tipo === 'mixta') {
       senales.push({
@@ -363,7 +368,7 @@ export function evaluarCompra(
 
   // Página que no hemos podido leer: no se puede dar el visto bueno sin ver el producto.
   const esPublicidad = (contexto.publicidad?.length ?? 0) > 0;
-  const tiendaConRiesgo = !tienda || tienda.tipo === 'mercado' || tienda.tipo === 'mixta';
+  const tiendaConRiesgo = (!tienda && !oficialMarca) || tienda?.tipo === 'mercado' || tienda?.tipo === 'mixta';
   if (!datos && !esPublicidad && tiendaConRiesgo && contexto.estadoPagina !== 'no_valida') {
     senales.push({
       id: 'sin-datos',
@@ -436,7 +441,7 @@ export function evaluarCompra(
   // Tienda desconocida: para el verde hace falta alguna garantía (plazo de devolución o empresa identificada).
   const hayGarantia = comprobaciones.some((c) => ['devolucion-ok', 'empresa-ok', 'sello-ok', 'popular'].includes(c.id));
   const yaAvisado = senales.some((x) => ['sin-condiciones', 'condiciones-sin-empresa', 'sin-datos'].includes(x.id));
-  if (!tienda && !hayGarantia && !yaAvisado && veredictoCompra(senales) === 'verde') {
+  if (!tienda && !oficialMarca && !hayGarantia && !yaAvisado && veredictoCompra(senales) === 'verde') {
     senales.push({
       id: 'sin-garantias',
       gravedad: 'baja',
