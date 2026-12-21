@@ -105,7 +105,8 @@ export async function comprobar(
     consultarSafeBrowsing(direcciones, env.SAFE_BROWSING_API_KEY, fetcher),
     consultarUrlhausVarias(direcciones, env.URLHAUS_AUTH_KEY, fetcher),
     consultarFecha && !sinRdap ? consultarRdap(dominio) : Promise.resolve(null),
-    consultarListas(env.ASSETS, revisar.hostname),
+    // Si no se pudo saber el destino de un acortador, no se busca el acortador entero en las listas.
+    esAcortador(revisar) ? Promise.resolve('no_disponible' as const) : consultarListas(env.ASSETS, revisar.hostname),
     esHostingGratuito ? Promise.resolve(null) : esPopular(env.ASSETS, revisar.hostname),
     consultarFecha && sinRdap ? primeraCopiaArchivada(dominio, fetcher) : Promise.resolve(null),
     consultarInversion(env.ASSETS, revisar.hostname),

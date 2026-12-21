@@ -20,7 +20,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'tldts';
-import { FORMULARIOS, HOSTING_GRATUITO, MARCAS } from '../src/lib/enlaces/listas.ts';
+import { ACORTADORES, FORMULARIOS, HOSTING_GRATUITO, MARCAS } from '../src/lib/enlaces/listas.ts';
 import { URL_PRODUCCION } from './produccion.ts';
 
 const FUENTE = process.env.FUENTE_LISTAS ?? 'https://raw.githubusercontent.com/Phishing-Database/Phishing.Database/master/phishing-domains-ACTIVE.txt';
@@ -99,6 +99,8 @@ export function sePuedeMarcar(host: string): boolean {
   const dominio = parse(host).domain;
   if (!dominio) return false;
   if (OFICIALES.has(dominio) || NUNCA_MARCAR.has(dominio)) return false;
+  // Un acortador (bit.ly…) lo usa todo el mundo: se revisa el destino, nunca el acortador entero.
+  if (ACORTADORES.has(host) || ACORTADORES.has(dominio)) return false;
   if (TERMINACIONES_PUBLICAS.some((t) => host === t || host.endsWith(`.${t}`))) return false;
   if (FORMULARIOS.some((f) => host === f.split('/')[0])) return false;
   if (PLATAFORMAS.has(dominio)) {

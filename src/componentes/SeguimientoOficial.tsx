@@ -7,7 +7,7 @@ const EMPRESAS: { nombre: string; url: string; claves: RegExp }[] = [
   },
   {
     nombre: 'SEUR',
-    url: 'https://www.seur.com/livetracking/',
+    url: 'https://www.seur.com/',
     claves: /\bseur\b/,
   },
   {

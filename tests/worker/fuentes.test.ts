@@ -150,6 +150,13 @@ describe('POST /api/comprobar con todas las fuentes', () => {
     expect(informe.virustotal).toBe('no_consultado');
   });
 
+  it('un acortador cuyo destino no se conoce no sale «listado» aunque esté en una lista antigua', async () => {
+    const fetcher = vi.fn(async () => new Response(null, { status: 404 }));
+    const r = await comprobar(pedir('https://bit.ly/enlace-caducado'), { ASSETS: almacenCon(['bit.ly']) }, ctx, fetcher as unknown as typeof fetch);
+    const informe = await r.json<{ listas: string }>();
+    expect(informe.listas).not.toBe('listada');
+  });
+
   it('pide segunda opinión a VirusTotal cuando nada la ha marcado', async () => {
     const fetcher = vi.fn(async (url: string) => {
       if (url.includes('virustotal')) return Response.json({ data: { attributes: { last_analysis_stats: { malicious: 4 } } } });
@@ -160,5 +167,13 @@ describe('POST /api/comprobar con todas las fuentes', () => {
     expect(informe.listas).toBe('limpio');
     expect(informe.virustotal).toBe('peligroso');
     expect(informe.virustotalMotores).toBe(4);
+  });
+});
+
+describe('lista de webs de engaño: lo que nunca se marca entero', () => {
+  it('no marca un acortador (se revisa el destino)', async () => {
+    const { sePuedeMarcar } = await import('../../scripts/generar-listas.ts');
+    for (const host of ['bit.ly', 'tinyurl.com', 't.co', 'cutt.ly', 'share.google']) expect(sePuedeMarcar(host)).toBe(false);
+    expect(sePuedeMarcar('correos-envio-pendiente.top')).toBe(true);
   });
 });
