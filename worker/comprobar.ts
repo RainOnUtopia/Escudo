@@ -53,7 +53,7 @@ const SIN_RDAP = new Set(['es']);
 
 const TAMANO_MAXIMO = 4096;
 // Tiempos pensados para que la respuesta llegue en menos de 9 s en el peor caso:
-// acortador 2,5 s + listas y RDAP 3,5 s + VirusTotal 2,5 s.
+// acortador 2,5 s + listas, RDAP y archivo de Internet 3,5 s + VirusTotal 2,5 s.
 const TIEMPO_MAXIMO_MS = 3000;
 // Google no permite tratar una web como peligrosa con datos de más de 30 minutos.
 const CACHE_SEGUNDOS = 30 * 60;

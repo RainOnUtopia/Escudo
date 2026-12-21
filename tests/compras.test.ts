@@ -3,6 +3,7 @@ import { evaluarCompra, frasesDatos } from '../src/lib/compras/evaluarCompra';
 import { buscarTienda, enlaceOpiniones } from '../src/lib/compras/tiendas';
 import type { DatosCompra } from '../src/lib/compras/tipos';
 import { analizarEnlace } from '../src/lib/enlaces/analizarEnlace';
+import { combinarInforme } from '../src/lib/enlaces/combinarInforme';
 
 const JOOM =
   'https://www.joom.com/es/products/6748207b0f8f210197c9a281?currency=EUR&utm_freeze_token=eyJraWQiOiJ2MSIsInR5cCI6IkpXVCJ9.pagologinverify&gclid=CjwKCAiA';
@@ -284,5 +285,55 @@ describe('web oficial de una marca sin ficha de tienda', () => {
   it('una copia con el nombre de la marca sigue siendo desconocida', () => {
     const r = evaluarCompra(analizarEnlace('https://decathlon-outlet-es.shop/p/123')!, null, undefined, { estadoPagina: 'bloqueada' });
     expect(r.veredicto).not.toBe('verde');
+  });
+});
+
+describe('webs reputadas (muy visitadas y con años de historia)', () => {
+  const reputada = () => ({ ...analizarEnlace('https://www.perfumes-ejemplo.com/')!, reputada: true });
+  const condiciones = (hallazgos: string[]) =>
+    ({ leida: true, hallazgos, devolucionDias: null, entregaDiasMax: null, empresa: false, esLegal: true, nif: null, domicilio: false, registro: false }) as never;
+
+  it('no salen en rojo por no encontrar la empresa en sus textos legales', () => {
+    const r = evaluarCompra(reputada(), datos({ formasPago: ['tarjeta'] }), undefined, {
+      estadoPagina: 'leida',
+      paginasCondiciones: ['https://www.perfumes-ejemplo.com/aviso-legal'],
+      condiciones: condiciones(['sin-empresa', 'sin-domicilio']),
+      publicidad: ['descuento-exagerado', 'urgencia'],
+    });
+    expect(r.veredicto).not.toBe('rojo');
+    expect(r.senales.map((s) => s.id)).not.toContain('tienda-desconocida');
+    expect(r.reputada).toBe(true);
+  });
+
+  it('sí salen en rojo con una señal grave', () => {
+    const r = evaluarCompra(reputada(), datos({ formasPago: ['transferencia'] }), undefined, { estadoPagina: 'leida' });
+    expect(r.veredicto).toBe('rojo');
+  });
+
+  it('una web sin reputación con las mismas señales sí sale en rojo', () => {
+    const r = evaluarCompra(analizarEnlace('https://www.perfumes-ejemplo.com/')!, datos({ formasPago: ['tarjeta'] }), undefined, {
+      estadoPagina: 'leida',
+      paginasCondiciones: ['https://www.perfumes-ejemplo.com/aviso-legal'],
+      condiciones: condiciones(['sin-empresa', 'sin-domicilio']),
+      publicidad: ['descuento-exagerado', 'urgencia'],
+    });
+    expect(r.veredicto).toBe('rojo');
+  });
+});
+
+describe('reputación al combinar el informe del servidor', () => {
+  const remoto = (extra: object) => ({
+    safeBrowsing: 'limpio', urlhaus: 'limpio', dominioCreado: null, listas: 'limpio', virustotal: 'no_consultado', inversion: 'limpio', ...extra,
+  }) as never;
+  it('muy visitada y con 18 años: reputada', () => {
+    const r = combinarInforme(analizarEnlace('https://www.perfumes-ejemplo.com/')!, remoto({ popular: true, dominioCreado: '2008-05-01T00:00:00Z' }));
+    expect(r.reputada).toBe(true);
+  });
+  it('muy visitada pero nueva, o antigua pero poco visitada: no', () => {
+    expect(combinarInforme(analizarEnlace('https://a-ejemplo.com/')!, remoto({ popular: true, dominioCreado: '2025-06-01T00:00:00Z' })).reputada).toBeUndefined();
+    expect(combinarInforme(analizarEnlace('https://b-ejemplo.com/')!, remoto({ popular: false, archivadaDesde: '2005-01-01T00:00:00Z' })).reputada).toBeUndefined();
+  });
+  it('nunca si aparece en una lista de webs peligrosas', () => {
+    expect(combinarInforme(analizarEnlace('https://c-ejemplo.com/')!, remoto({ popular: true, dominioCreado: '2008-01-01T00:00:00Z', listas: 'listada' })).reputada).toBeUndefined();
   });
 });

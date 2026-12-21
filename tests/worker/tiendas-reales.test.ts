@@ -12,7 +12,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { consultarCondiciones } from '../../src/lib/compras/condiciones';
-import { contextoDe, evaluarCompra, veredictoCompra } from '../../src/lib/compras/evaluarCompra';
+import { contextoDe, evaluarCompra, veredictoCompra, veredictoReputada } from '../../src/lib/compras/evaluarCompra';
 import { buscarTienda } from '../../src/lib/compras/tiendas';
 import type { InformeProducto } from '../../src/lib/compras/tipos';
 import { analizarEnlace } from '../../src/lib/enlaces/analizarEnlace';
@@ -69,7 +69,7 @@ async function revisar(url: string, tipo: Resultado['tipo']): Promise<Resultado>
     ...contextoDe({ ...informe, estadoPagina: 'leida' }, condiciones),
   });
   const senales = evaluacion.senales.filter((s) => s.id !== 'sin-datos');
-  const veredicto = veredictoCompra(senales);
+  const veredicto = evaluacion.reputada ? veredictoReputada(senales) : veredictoCompra(senales);
   const fallo = tipo === 'fiable' ? veredicto === 'rojo' : veredicto === 'verde';
   return { url, tipo, veredicto, motivos: senales.map((s) => s.titulo).join('; ') || '—', fallo };
 }

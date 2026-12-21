@@ -18,7 +18,7 @@ export function fechaArchivo(marca: unknown): string | null {
   return Number.isNaN(Date.parse(iso)) ? null : iso;
 }
 
-export async function primeraCopiaArchivada(dominio: string, pedir: typeof fetch = fetch, tiempoMs = 2500): Promise<string | null> {
+export async function primeraCopiaArchivada(dominio: string, pedir: typeof fetch = fetch, tiempoMs = 3500): Promise<string | null> {
   const guardada = memoria.get(dominio);
   if (guardada && Date.now() - guardada.hora < UN_DIA) return guardada.fecha;
   const url = new URL(CDX);
