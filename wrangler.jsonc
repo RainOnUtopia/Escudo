@@ -5,6 +5,11 @@
   "name": "escudo",
   "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
+  // La app se publica solo en su dirección workers.dev. Las «URL de versión» (una dirección
+  // pública por cada versión subida, también de ramas sin revisar o de versiones antiguas con
+  // fallos ya corregidos) no se usan, así que se desactivan.
+  "workers_dev": true,
+  "preview_urls": false,
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
