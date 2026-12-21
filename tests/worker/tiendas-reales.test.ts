@@ -18,9 +18,10 @@ import type { InformeProducto } from '../../src/lib/compras/tipos';
 import { analizarEnlace } from '../../src/lib/enlaces/analizarEnlace';
 import { combinarInforme } from '../../src/lib/enlaces/combinarInforme';
 import type { InformeRemoto } from '../../src/lib/enlaces/tipos';
+import { URL_PRODUCCION } from '../../scripts/produccion.ts';
 
 const ACTIVA = process.env.VIGILAR_TIENDAS === '1';
-const WEB = (process.env.URL_PRODUCCION || 'https://escudo.marlenecela94.workers.dev').replace(/\/$/, '');
+const WEB = URL_PRODUCCION;
 const PAUSA_MS = Number(process.env.PAUSA_MS ?? 10_000);
 const CABECERAS = { Origin: WEB };
 

@@ -12,6 +12,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { clasificarAviso } from '../src/lib/avisos/guias.ts';
+import { URL_PRODUCCION } from './produccion.ts';
 
 const FUENTE = 'https://www.incibe.es/ciudadania/avisos/feed';
 const ORIGEN = 'https://www.incibe.es/';
@@ -100,7 +101,7 @@ async function descargar(): Promise<string | null> {
 /** Si INCIBE no responde, se reutilizan los avisos ya publicados (validados de nuevo). */
 async function avisosPublicados(): Promise<Aviso[]> {
   try {
-    const r = await fetch(`${process.env.URL_PRODUCCION || 'https://escudo.marlenecela94.workers.dev'}/avisos.json`, {
+    const r = await fetch(`${URL_PRODUCCION}/avisos.json`, {
       signal: AbortSignal.timeout(15_000),
     });
     if (!r.ok || !(r.headers.get('Content-Type') ?? '').includes('json')) return [];

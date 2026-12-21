@@ -12,9 +12,10 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { normalizar, sePuedeMarcar, trocear } from './generar-listas.ts';
+import { URL_PRODUCCION } from './produccion.ts';
 
 const FUENTE = process.env.FUENTE_INVERSION ?? 'https://static.moneysmart.gov.au/_data/investor-alert-list.json';
-const PRODUCCION = process.env.URL_PRODUCCION || 'https://escudo.marlenecela94.workers.dev';
+const PRODUCCION = URL_PRODUCCION;
 const SALIDA = join('dist', 'inversion');
 const BYTES_HUELLA = 8;
 

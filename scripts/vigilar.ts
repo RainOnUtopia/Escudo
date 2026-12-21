@@ -12,8 +12,9 @@
  * si hay algún problema (el flujo de GitHub abre entonces un aviso).
  */
 import { writeFileSync } from 'node:fs';
+import { URL_PRODUCCION } from './produccion.ts';
 
-const WEB = (process.env.URL_PRODUCCION || 'https://escudo.marlenecela94.workers.dev').replace(/\/$/, '');
+const WEB = URL_PRODUCCION;
 const DIA_MS = 24 * 60 * 60 * 1000;
 
 export interface Comprobacion {
