@@ -249,3 +249,24 @@ describe('marcas copiadas en la página', () => {
     expect(evaluar(url, nombres).senales.map((s) => s.id)).not.toContain('marca-pagina');
   });
 });
+
+describe('opiniones sospechosas', () => {
+  const enlace = () => analizarEnlace('https://tienda-ejemplo.com/producto')!;
+
+  it('una sola pista es leve', () => {
+    const r = evaluarCompra(enlace(), datos({ formasPago: ['tarjeta'] }), undefined, { estadoPagina: 'leida', opiniones: ['nota-perfecta'] });
+    expect(r.senales.find((s) => s.id === 'opiniones-sospechosas')?.gravedad).toBe('baja');
+  });
+
+  it('varias pistas juntas son un aviso', () => {
+    const r = evaluarCompra(enlace(), datos({ formasPago: ['tarjeta'] }), undefined, { estadoPagina: 'leida', opiniones: ['todas-cinco', 'mismo-dia'] });
+    const senal = r.senales.find((s) => s.id === 'opiniones-sospechosas');
+    expect(senal?.gravedad).toBe('media');
+    expect(senal?.detalle).toContain('mismo día');
+  });
+
+  it('sin pistas no dice nada', () => {
+    const r = evaluarCompra(enlace(), datos({ formasPago: ['tarjeta'] }), undefined, { estadoPagina: 'leida', opiniones: [] });
+    expect(r.senales.map((s) => s.id)).not.toContain('opiniones-sospechosas');
+  });
+});

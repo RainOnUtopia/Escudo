@@ -13,6 +13,8 @@ function vigilarConsola(page: Page): string[] {
 }
 
 async function accesible(page: Page) {
+  // Se espera a que terminen las animaciones de entrada (si no, el contraste se mide a medias).
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
   const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze();
   expect(r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
 }
@@ -45,6 +47,10 @@ test('un SMS de paquete retenido sale en rojo y se puede consultar con alguien d
   await page.getByRole('button', { name: 'Comprobar', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Probablemente es una estafa');
   await expect(page.getByText('Se hace pasar por Correos')).toBeVisible();
+  // Paquetería: la web oficial de seguimiento (primero la que nombra) y «¿Quién te lo envió?».
+  await expect(page.locator('#titulo-seguimiento + p + .lista-ejemplos a').first()).toHaveAttribute('href', /^https:\/\/www\.correos\.es\//);
+  await page.getByRole('button', { name: 'Sí, de un número' }).click();
+  await expect(page.getByRole('alert')).toContainText('Es casi seguro un engaño');
   await accesible(page);
 
   // Avisar para proteger a otros: Google (con la dirección) e INCIBE (correo con los enlaces desactivados).
@@ -193,6 +199,18 @@ test('sección «Estafas que circulan», privacidad y «Me han estafado»', asyn
 
   await page.goto('/');
   await page.getByRole('button', { name: 'Me han estafado' }).click();
+  await page.getByRole('button', { name: 'He dado las claves del banco o un código SMS' }).click();
+  await expect(page.getByText('Llama a tu banco ahora')).toBeVisible();
+  await accesible(page);
+});
+
+test('«Me han llamado»: pidió un código, es una estafa', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /Me han llamado/ }).click();
+  await page.getByRole('textbox', { name: /Número que te ha llamado/ }).fill('612 345 678');
+  await page.locator('.preguntas-llamada li').first().getByRole('button', { name: 'Sí' }).click();
+  await page.getByRole('button', { name: 'Ver qué hacer' }).click();
+  await expect(page.locator('#resultado-llamada h2')).toContainText('estafa');
   await accesible(page);
 });
 

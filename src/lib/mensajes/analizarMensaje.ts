@@ -1,7 +1,7 @@
 import { calcularVeredicto } from '../enlaces/analizarEnlace';
 import { sinTildes } from '../enlaces/punycode';
 import type { Senal, Veredicto } from '../enlaces/tipos';
-import { senalesRemitente } from './remitentes';
+import { senalesRemitente, senalesRemitenteMovil } from './remitentes';
 import { senalesIban, senalesPagoCripto, senalesTelefono } from './telefonosYCuentas';
 
 /**
@@ -156,6 +156,38 @@ const REGLAS: Regla[] = [
     ],
   },
   {
+    // Compraventa entre particulares: «ya te he pagado, pulsa aquí para cobrar».
+    id: 'segunda-mano-cobrar',
+    gravedad: 'alta',
+    titulo: 'Te dice que ya te ha pagado y que pulses para cobrar',
+    detalle: 'En Wallapop o Vinted el dinero se cobra dentro de la app, nunca desde un enlace ni dando tu tarjeta. Es un engaño para vendedores.',
+    condiciones: [
+      /\b(ya te (he|hemos) (pagado|enviado el (dinero|pago)|hecho el pago)|pago (realizado|completado|confirmado|recibido)|(has recibido|tienes) (un|el) pago|el comprador (ha pagado|ya pago)|fondos (disponibles|pendientes))\b/,
+      /(\b(cobrar|recibir (el|tu|los) (dinero|pago|fondos)|confirmar (el|la|tu) (pago|venta|tarjeta)|reclamar (el|tu) (dinero|pago)|liberar (el|los) (pago|fondos)|introduce (tu|los datos de tu) tarjeta)\b|https?:\/\/|www\.|\b[a-z0-9-]+\.(com|es|net|org|info|top|xyz|shop|site|online|app)\b)/,
+    ],
+  },
+  {
+    id: 'segunda-mano-envio',
+    gravedad: 'alta',
+    titulo: 'Te manda un enlace o un formulario para «el envío»',
+    detalle: 'Los envíos de Wallapop y Vinted se gestionan dentro de la app. Un enlace aparte para el envío o el pago es un engaño.',
+    condiciones: [
+      /\b(wallapop|vinted|milanuncios|wallapay|envio protegido|envios? (de|con) (wallapop|vinted))\b/,
+      /(https?:\/\/|www\.|\b(formulario|rellena|rellenar|enlace|link)\b)/,
+    ],
+    excepto: /\b(wallapop|vinted)\.(com|es)\b(?![.-])/,
+  },
+  {
+    id: 'segunda-mano-fuera',
+    gravedad: 'media',
+    titulo: 'Quiere seguir la conversación fuera de la app',
+    detalle: 'Sacarte del chat de Wallapop o Vinted es el primer paso para estafarte: fuera de la app no hay protección ni ayuda.',
+    condiciones: [
+      /\b(wallapop|vinted|milanuncios|anuncio|articulo|producto|el (movil|sofa|bolso|abrigo|libro|coche|ordenador|patinete))\b/,
+      /\b(hablamos por|escribeme (al|por)|pasame tu (whatsapp|numero|telefono|correo|email)|mejor por (whatsapp|correo|email|telegram)|agrega(me)? (al|por) whatsapp|te escribo (por|al) whatsapp|fuera de la (app|aplicacion|plataforma)|sin pasar por (la app|wallapop|vinted))\b/,
+    ],
+  },
+  {
     id: 'trabajo-facil',
     gravedad: 'media',
     titulo: 'Ofrece un trabajo demasiado fácil',
@@ -178,7 +210,7 @@ export function analizarMensaje(texto: string): AnalisisMensaje {
   // (sin expresiones que retrocedan, que se volverían lentísimas con textos raros).
   const palabras = normalizado.split(' ').filter((p) => p && !/\.[a-z]{2,}/.test(p.slice(0, 300)));
   // Teléfonos y cuentas se miran siempre: alguien puede pegar solo un número.
-  const extra = [...senalesTelefono(texto, normalizado), ...senalesIban(texto), ...senalesRemitente(texto), ...senalesPagoCripto(texto)];
+  const extra = [...senalesTelefono(texto, normalizado), ...senalesIban(texto), ...senalesRemitente(texto), ...senalesRemitenteMovil(texto), ...senalesPagoCripto(texto)];
   if (palabras.length < 3) return { veredicto: calcularVeredicto(extra, false), senales: extra };
 
   const senales: Senal[] = REGLAS.filter((regla) => regla.condiciones.every((c) => c.test(normalizado)) && !regla.excepto?.test(normalizado)).map(

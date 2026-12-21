@@ -67,7 +67,13 @@ export interface InformeProducto {
   selloConfianzaOnline?: { enlace: string | null } | null;
   /** Cómo se llama la web a sí misma (nombre del sitio, final del título, logotipo). */
   nombresSitio?: string[];
+  /** Opiniones del producto con aspecto de inventadas (en los datos que la página da a los buscadores). */
+  opiniones?: IndicioOpiniones[];
 }
+
+/** Opiniones sospechosas: todas de 5 estrellas, todas del mismo día o una nota perfecta con muchas. */
+export type IndicioOpiniones = 'todas-cinco' | 'mismo-dia' | 'nota-perfecta';
+export const INDICIOS_OPINIONES: IndicioOpiniones[] = ['todas-cinco', 'mismo-dia', 'nota-perfecta'];
 
 /** Pistas técnicas del código de la página. */
 export type IndicioTecnico = 'dropshipping' | 'urgencia-automatica';
