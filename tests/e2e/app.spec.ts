@@ -94,6 +94,17 @@ test('una web oficial sale en verde', async ({ page }) => {
   await page.getByRole('button', { name: 'Comprobar', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sin señales de peligro');
   await expect(page.getByText('Es la web oficial de Renfe.')).toBeVisible();
+
+  // «Listo» vuelve al inicio y la siguiente comprobación empieza con el campo vacío.
+  await page.getByRole('button', { name: 'Listo' }).click();
+  await page.getByRole('button', { name: /Comprobar algo/ }).click();
+  await expect(page.getByLabel('Pega aquí el mensaje o el enlace')).toHaveValue('');
+
+  // «Comprobar otra cosa» sí conserva el texto, por si se quiere corregir.
+  await page.getByLabel('Pega aquí el mensaje o el enlace').fill('https://www.renfe.com/es/es');
+  await page.getByRole('button', { name: 'Comprobar', exact: true }).click();
+  await page.getByRole('button', { name: /Comprobar otra cosa/ }).click();
+  await expect(page.getByLabel('Pega aquí el mensaje o el enlace')).toHaveValue('https://www.renfe.com/es/es');
 });
 
 test('un anuncio disfrazado con su enlace corto de Google sale en rojo', async ({ page }) => {
