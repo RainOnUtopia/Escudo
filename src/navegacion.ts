@@ -7,5 +7,6 @@ export type Pantalla =
   | 'privacidad'
   | 'avisos'
   | 'llamada'
-  | 'contrasenas';
+  | 'contrasenas'
+  | 'revisar';
 export type Navegar = (pantalla: Pantalla) => void;
