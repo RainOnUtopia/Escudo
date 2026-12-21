@@ -235,3 +235,17 @@ test('cabeceras de seguridad', async ({ request }) => {
   const api = await request.post('/api/comprobar', { headers: { 'Content-Type': 'application/json' }, data: { enlace: 'https://x.com' } });
   expect(api.status()).toBe(403); // Sin Origin: rechazada.
 });
+
+test('«Mis contraseñas»: pasos para Android y para iPhone', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /Mis contraseñas/ }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Una contraseña distinta para cada cosa');
+  await page.getByRole('button', { name: 'Android', exact: true }).click();
+  await expect(page.getByText('Activa el cifrado en el dispositivo')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Abrir el Gestor de contraseñas' })).toHaveAttribute('href', 'https://passwords.google.com/');
+  await page.getByRole('button', { name: 'iPhone', exact: true }).click();
+  await expect(page.getByText(/Autorrelleno y contraseñas/)).toBeVisible();
+  // La guía no tiene ningún campo para escribir contraseñas.
+  await expect(page.locator('input, textarea')).toHaveCount(0);
+  await accesible(page);
+});

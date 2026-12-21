@@ -418,3 +418,13 @@ html.letra-grande { font-size: 118.75%; }
   .rejilla-acciones > * { animation: aparecer 0.35s var(--suave) backwards; }
   .rejilla-acciones > :nth-child(2) { animation-delay: 0.06s; }
 }
+
+/* Enlace dentro de un paso de una guía. */
+.paso .paso-enlace { display: inline-flex; margin-top: 10px; font-size: 1rem; min-height: 48px; }
+
+/* Elegir una opción neutra (p. ej. Android / iPhone): azul, no rojo. */
+.opcion-neutra[aria-pressed='true'] { background: var(--azul-claro); border-color: var(--azul); color: var(--azul); }
+
+/* Pasos largos: el número arriba, junto al título. */
+.pasos-guia .paso { align-items: flex-start; }
+.pasos-guia .paso .numero { margin-top: 1px; }
