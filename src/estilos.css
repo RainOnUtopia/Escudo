@@ -428,3 +428,25 @@ html.letra-grande { font-size: 118.75%; }
 /* Pasos largos: el número arriba, junto al título. */
 .pasos-guia .paso { align-items: flex-start; }
 .pasos-guia .paso .numero { margin-top: 1px; }
+
+/* ---------- Revisa tu móvil ---------- */
+.progreso-revision { display: flex; flex-direction: column; gap: 8px; }
+.progreso-revision p { margin: 0; font-weight: 700; color: var(--texto-suave); }
+.progreso-barra { height: 12px; border-radius: 999px; background: #e3e8f0; overflow: hidden; }
+.progreso-barra span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--verde), #12b76a); }
+.lista-revision { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.punto-revision {
+  display: flex; gap: 14px; align-items: flex-start; padding: 14px 16px; cursor: pointer;
+  background: var(--tarjeta); border: 1.5px solid #e3e8f0; border-radius: 14px; box-shadow: var(--sombra);
+}
+.punto-revision input {
+  flex-shrink: 0; width: 28px; height: 28px; margin: 0; accent-color: var(--verde); cursor: pointer;
+}
+.punto-revision strong { display: block; font-size: 1.125rem; line-height: 1.25; }
+.punto-revision span span { display: block; margin-top: 4px; color: var(--texto-suave); font-size: 1rem; }
+.punto-revision:has(input:checked) { border-color: var(--verde); background: var(--verde-claro, #e6f4ea); }
+.punto-revision:has(input:focus-visible) { outline: 3px solid var(--azul); outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .progreso-barra span { transition: width 0.4s var(--suave); }
+  .punto-revision { transition: background-color 0.2s, border-color 0.2s; }
+}

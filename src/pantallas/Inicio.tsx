@@ -99,6 +99,16 @@ export function Inicio({ ir, letraGrande, cambiarLetra }: Props) {
         </span>
       </button>
 
+      <button className="accion-secundaria" onClick={() => ir('revisar')}>
+        <span className="icono-chip" aria-hidden="true">
+          <IconoEscudo tamano={28} color="var(--azul)" />
+        </span>
+        <span>
+          <strong>Revisa tu móvil</strong>
+          <span>Unos ajustes que te protegen de las estafas</span>
+        </span>
+      </button>
+
       <button className="accion-secundaria" onClick={() => ir('avisos')}>
         <span className="icono-chip" aria-hidden="true">
           <IconoAprender tamano={28} color="var(--azul)" />

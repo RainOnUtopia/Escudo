@@ -249,3 +249,21 @@ test('«Mis contraseñas»: pasos para Android y para iPhone', async ({ page }) 
   await expect(page.locator('input, textarea')).toHaveCount(0);
   await accesible(page);
 });
+
+test('«Revisa tu móvil»: se marcan los puntos y se recuerdan', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /Revisa tu móvil/ }).click();
+  await page.getByRole('button', { name: 'Android', exact: true }).click();
+  await expect(page.getByText('Has revisado 0 de 9')).toBeVisible();
+  await page.getByRole('checkbox', { name: /Play Protect está activado/ }).check();
+  await expect(page.getByText('Has revisado 1 de 9')).toBeVisible();
+  await page.getByRole('button', { name: 'iPhone', exact: true }).click();
+  await expect(page.getByText(/VPN y gestión de dispositivos/)).toBeVisible();
+  await accesible(page);
+
+  // Al volver, lo marcado sigue ahí (se guarda solo en este móvil).
+  await page.reload();
+  await page.getByRole('button', { name: /Revisa tu móvil/ }).click();
+  await page.getByRole('button', { name: 'Android', exact: true }).click();
+  await expect(page.getByRole('checkbox', { name: /Play Protect está activado/ })).toBeChecked();
+});

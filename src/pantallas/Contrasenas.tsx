@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { IconoAviso, IconoCandado, IconoVolver } from '../componentes/Iconos';
+import { type Sistema, sistemaProbable } from '../lib/dispositivo/sistema';
 import type { Pantalla } from '../navegacion';
-
-type Sistema = 'android' | 'iphone';
 
 interface Paso {
   titulo: string;
@@ -82,12 +81,6 @@ const PASOS: Record<Sistema, Paso[]> = {
     },
   ],
 };
-
-function sistemaProbable(): Sistema {
-  const ua = navigator.userAgent;
-  const esIpad = /Macintosh/.test(ua) && navigator.maxTouchPoints > 1;
-  return /iPhone|iPad|iPod/.test(ua) || esIpad ? 'iphone' : 'android';
-}
 
 export function Contrasenas({ ir }: { ir: (p: Pantalla) => void }) {
   const [sistema, setSistema] = useState<Sistema>(sistemaProbable);
