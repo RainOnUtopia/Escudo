@@ -70,7 +70,9 @@ export function Inicio({ ir, letraGrande, cambiarLetra }: Props) {
       )}
 
       <button className="accion-grande" onClick={() => ir('comprobar')}>
-        <IconoLupa tamano={40} color="#fff" />
+        <span className="icono-chip icono-chip-claro" aria-hidden="true">
+          <IconoLupa tamano={32} color="#fff" />
+        </span>
         <strong>Comprobar algo</strong>
         <span>Un SMS, un WhatsApp, un correo o el enlace de una compra</span>
       </button>
@@ -78,7 +80,9 @@ export function Inicio({ ir, letraGrande, cambiarLetra }: Props) {
       {!verBienvenida && <InstalarApp />}
 
       <button className="accion-secundaria" onClick={() => ir('llamada')}>
-        <IconoTelefono tamano={32} color="var(--azul)" />
+        <span className="icono-chip" aria-hidden="true">
+          <IconoTelefono tamano={28} color="var(--azul)" />
+        </span>
         <span>
           <strong>Me han llamado</strong>
           <span>Una llamada del banco, de un técnico o de alguien que te pide algo</span>
@@ -86,7 +90,9 @@ export function Inicio({ ir, letraGrande, cambiarLetra }: Props) {
       </button>
 
       <button className="accion-secundaria" onClick={() => ir('avisos')}>
-        <IconoAprender tamano={32} color="var(--azul)" />
+        <span className="icono-chip" aria-hidden="true">
+          <IconoAprender tamano={28} color="var(--azul)" />
+        </span>
         <span>
           <strong>Estafas que circulan</strong>
           <span>Avisos recientes y cómo reconocer los engaños</span>
