@@ -1,5 +1,5 @@
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { IconoCandado, IconoImagen, IconoPegar, IconoQr, IconoVolver } from '../componentes/Iconos';
+import { IconoCandado, IconoCompartir, IconoFlecha, IconoImagen, IconoPaquete, IconoPegar, IconoQr, IconoVolver } from '../componentes/Iconos';
 import { leerTextoDeImagen } from '../lib/ocr/leerImagen';
 import { leerQr } from '../lib/qr/leerQr';
 import type { Navegar } from '../navegacion';
@@ -14,10 +14,12 @@ interface Props {
 const EJEMPLOS = [
   {
     etiqueta: 'Un SMS de paquete retenido',
+    Icono: IconoPaquete,
     texto: 'Correos: su paquete está retenido por falta de pago de 1,99 € de tasas. Abónelo en las próximas 24 h en correos-envio-pendiente.top/pago o será devuelto.',
   },
   {
     etiqueta: 'Un WhatsApp de «Hola mamá»',
+    Icono: IconoCompartir,
     texto: 'Hola mamá, se me ha roto el móvil y este es mi número nuevo. ¿Me puedes hacer un Bizum de 480 € urgente? Mañana te lo devuelvo.',
   },
 ];
@@ -132,68 +134,71 @@ export function Comprobar({ ir, textoInicial, alComprobar }: Props) {
         </button>
       </form>
 
-      <section className="bloque" aria-labelledby="titulo-captura">
-        <h2 id="titulo-captura" className="solo-lectores">Comprobar una captura</h2>
-        <input
-          ref={selectorImagen}
-          type="file"
-          accept="image/*"
-          hidden
-          onChange={(e) => void leerCaptura(e)}
-        />
-        <button
-          type="button"
-          className="boton boton-secundario"
-          onClick={() => selectorImagen.current?.click()}
-          disabled={leyendo !== null}
-        >
-          <IconoImagen color="var(--azul)" /> Comprobar una captura de pantalla
-        </button>
-        {leyendo !== null ? (
+      <section className="bloque" aria-labelledby="titulo-otras">
+        <h2 id="titulo-otras" className="titulo-pequeno">
+          También puedes comprobar
+        </h2>
+        <input ref={selectorImagen} type="file" accept="image/*" hidden onChange={(e) => void leerCaptura(e)} />
+        <input ref={selectorQr} type="file" accept="image/*" capture="environment" hidden onChange={(e) => void leerCodigoQr(e)} />
+        <div className="rejilla-acciones">
+          <button type="button" className="boton-mosaico" onClick={() => selectorImagen.current?.click()} disabled={leyendo !== null}>
+            <span className="icono-chip" aria-hidden="true">
+              <IconoImagen tamano={28} color="var(--azul)" />
+            </span>
+            Una captura de pantalla
+          </button>
+          <button type="button" className="boton-mosaico" onClick={() => selectorQr.current?.click()} disabled={leyendoQr}>
+            <span className="icono-chip" aria-hidden="true">
+              <IconoQr tamano={28} color="var(--azul)" />
+            </span>
+            Un código QR
+          </button>
+        </div>
+        {leyendo !== null && (
           <p className="cargando" role="status">
             Leyendo la captura… {leyendo > 0 ? `${Math.round(leyendo * 100)} %` : '(la primera vez tarda un poco más)'}
           </p>
-        ) : (
-          <p className="nota">Haz una captura del mensaje y elígela aquí. La imagen se lee en tu móvil y no se envía.</p>
         )}
-      </section>
-
-      <section className="bloque" aria-labelledby="titulo-qr">
-        <h2 id="titulo-qr" className="solo-lectores">Comprobar un código QR</h2>
-        <input ref={selectorQr} type="file" accept="image/*" capture="environment" hidden onChange={(e) => void leerCodigoQr(e)} />
-        <button type="button" className="boton boton-secundario" onClick={() => selectorQr.current?.click()} disabled={leyendoQr}>
-          <IconoQr color="var(--azul)" /> Comprobar un código QR
-        </button>
-        {leyendoQr ? (
+        {leyendoQr && (
           <p className="cargando" role="status">
             Buscando el código QR…
           </p>
-        ) : (
-          <p className="nota">
-            Hazle una foto antes de abrirlo (por ejemplo, el de un parquímetro, una multa o un cartel). Te decimos adónde lleva y si es
-            de fiar. Si es una pegatina encima de otro código, no lo uses.
-          </p>
         )}
+        <p className="nota">
+          <strong>Captura:</strong> haz una captura del mensaje y elígela. Se lee en tu móvil y no se envía.
+        </p>
+        <p className="nota">
+          <strong>Código QR:</strong> hazle una foto antes de abrirlo (un parquímetro, una multa, un cartel). Si es una pegatina
+          encima de otro código, no lo uses.
+        </p>
       </section>
 
       <section className="bloque" aria-labelledby="titulo-ejemplos">
-        <h2 id="titulo-ejemplos" style={{ fontSize: '1.125rem' }}>¿Quieres ver cómo funciona? Prueba un ejemplo</h2>
+        <h2 id="titulo-ejemplos" className="titulo-pequeno">
+          ¿Quieres ver cómo funciona? Prueba un ejemplo
+        </h2>
         <div className="lista-ejemplos">
-          {EJEMPLOS.map((ejemplo) => (
+          {EJEMPLOS.map(({ etiqueta, texto: ejemplo, Icono }) => (
             <button
-              key={ejemplo.etiqueta}
+              key={etiqueta}
               type="button"
-              className="enlace-guia"
+              className="boton-fila"
               onClick={() => {
-                setTexto(ejemplo.texto);
-                alComprobar(ejemplo.texto);
+                setTexto(ejemplo);
+                alComprobar(ejemplo);
               }}
             >
-              {ejemplo.etiqueta}
+              <span className="icono-chip icono-chip-pequeno" aria-hidden="true">
+                <Icono tamano={24} color="var(--azul)" />
+              </span>
+              <span className="boton-fila-texto">
+                <strong>{etiqueta}</strong>
+                <span>Mensaje inventado para practicar</span>
+              </span>
+              <IconoFlecha color="var(--texto-tenue)" />
             </button>
           ))}
         </div>
-        <p className="nota">Son mensajes inventados para practicar.</p>
       </section>
 
       <div className="aviso">
