@@ -52,7 +52,7 @@ function apartadoDe(id: string): IdApartado {
   if (/^condiciones-(sin-empresa|empresa-asia|tienda-asia|nif-invalido|sin-domicilio|sello-falso|correo-gratuito|plantilla)$|^publicidad-fuera-ue$|^tecnica-dropshipping$/.test(id)) return 'vendedor';
   if (/^condiciones-|^envio-|^devolucion-/.test(id)) return 'envio';
   if (/^pago-/.test(id)) return 'pago';
-  if (/^publicidad-|^tecnica-|^(pagina|posible)-anuncio$|^enlace-afiliado$/.test(id)) return 'trucos';
+  if (/^publicidad-|^tecnica-|^mensaje-|^(pagina|posible)-anuncio$|^enlace-afiliado$/.test(id)) return 'trucos';
   return 'web';
 }
 

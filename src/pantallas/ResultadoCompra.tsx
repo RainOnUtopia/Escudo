@@ -11,7 +11,8 @@ import {
 } from '../componentes/Iconos';
 import { contextoDe, evaluarCompra } from '../lib/compras/evaluarCompra';
 import { construirFicha, type Apartado, type EstadoApartado } from '../lib/compras/ficha';
-import { enlaceComparar, enlaceMismaFoto } from '../lib/compras/precioHabitual';
+import { useState } from 'react';
+import { enlaceComparar, enlaceMismaFoto, leerPrecio } from '../lib/compras/precioHabitual';
 import { enlaceOpiniones, type Tienda } from '../lib/compras/tiendas';
 import type { InformeCondiciones, InformeProducto } from '../lib/compras/tipos';
 import type { AnalisisEnlace, Veredicto } from '../lib/enlaces/tipos';
@@ -63,6 +64,7 @@ const ESTADOS: Record<EstadoApartado, string> = { mal: 'Mal', ojo: 'Ojo', bien: 
 const MAX_RESUMEN = 5;
 
 export function ResultadoCompra({ ir, enlace, textoOriginal, tienda, informe, condiciones = null, cargando }: Props) {
+  const [aMano, setAMano] = useState<{ producto: string | null; precio: number | null } | undefined>(undefined);
   if (cargando) {
     return (
       <main className="pantalla">
@@ -80,7 +82,7 @@ export function ResultadoCompra({ ir, enlace, textoOriginal, tienda, informe, co
     );
   }
 
-  const evaluacion = evaluarCompra(enlace, informe?.datos ?? null, tienda, contextoDe(informe, condiciones));
+  const evaluacion = evaluarCompra(enlace, informe?.datos ?? null, tienda, { ...contextoDe(informe, condiciones), aMano });
   const v = evaluacion.veredicto;
   // Sin poder ver la página, no se dice «compra con precaución» sino que no se puede asegurar nada.
   const textos = v === 'ambar' && evaluacion.senales.some((s) => s.id === 'sin-datos') ? TEXTO_SIN_DATOS : TEXTOS[v];
@@ -92,7 +94,8 @@ export function ResultadoCompra({ ir, enlace, textoOriginal, tienda, informe, co
     v === 'rojo' && motivos.length > 1 ? `Hemos encontrado ${motivos.length} motivos para desconfiar. Te los explicamos uno a uno.` : textos.resumen;
   const sinDatos = evaluacion.datosLeidos.length === 0;
   const comparacion = evaluacion.comparacion;
-  const precio = informe?.datos?.precio ?? null;
+  const precioLeido = informe?.datos?.precio ?? null;
+  const precio = precioLeido ?? aMano?.precio ?? null;
 
   const paraLeer = [
     textos.titulo,
@@ -135,14 +138,16 @@ export function ResultadoCompra({ ir, enlace, textoOriginal, tienda, informe, co
         </section>
       )}
 
-      {(comparacion || evaluacion.productoBuscable) && (
-        <section className="bloque">
+      <section className="bloque">
           <h2>¿Es un buen precio?</h2>
+          {precioLeido === null && (
+            <PedirPrecio pedirProducto={(informe?.datos?.producto ?? null) === null} productoInicial={evaluacion.productoBuscable ?? ''} alComparar={setAMano} />
+          )}
           {comparacion && precio !== null && (
             <div className={`comparar-precio comparar-${comparacion.nivel}`}>
               <div>
                 <span>Aquí cuesta</span>
-                <strong>{dineroCorto(precio, informe?.datos?.moneda ?? null)}</strong>
+                <strong>{dineroCorto(precio, precioLeido === null ? null : (informe?.datos?.moneda ?? null))}</strong>
               </div>
               <div>
                 <span>Lo normal</span>
@@ -152,11 +157,11 @@ export function ResultadoCompra({ ir, enlace, textoOriginal, tienda, informe, co
               </div>
             </div>
           )}
-          <p className="nota">
+          {(comparacion || (precio !== null && evaluacion.productoBuscable)) && <p className="nota">
             {comparacion
               ? `Es el precio orientativo de ${comparacion.nombre} en tiendas de España. Míralo también tú:`
               : 'No tenemos un precio de referencia para este producto. Míralo tú en otras tiendas:'}
-          </p>
+          </p>}
           {evaluacion.productoBuscable && (
             <a className="boton boton-secundario" href={enlaceComparar(evaluacion.productoBuscable)} target="_blank" rel="noopener noreferrer">
               Ver cuánto cuesta en otras tiendas
@@ -170,8 +175,7 @@ export function ResultadoCompra({ ir, enlace, textoOriginal, tienda, informe, co
           {informe?.imagen && informe.datos && (
             <p className="nota">Si la misma foto sale en AliExpress o Temu mucho más barata, seguramente es una tienda de reventa.</p>
           )}
-        </section>
-      )}
+      </section>
 
       <section className="bloque">
         <h2>Análisis completo</h2>
@@ -278,6 +282,65 @@ function FichaApartado({ apartado: a }: { apartado: Apartado }) {
       )}
       {a.consejo && <p>{a.consejo}</p>}
     </details>
+  );
+}
+
+/** La página no se deja leer: la persona escribe lo que ve y se compara igual. */
+function PedirPrecio({
+  pedirProducto,
+  productoInicial,
+  alComparar,
+}: {
+  pedirProducto: boolean;
+  productoInicial: string;
+  alComparar: (d: { producto: string | null; precio: number | null }) => void;
+}) {
+  const [producto, setProducto] = useState(productoInicial);
+  const [precio, setPrecio] = useState('');
+  const [error, setError] = useState(false);
+  return (
+    <form
+      className="bloque"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const n = leerPrecio(precio);
+        setError(n === null);
+        if (n !== null) alComparar({ producto: pedirProducto ? producto.trim().slice(0, 80) || null : null, precio: n });
+      }}
+    >
+      <p>No hemos podido leer el precio. Escríbelo tú y te decimos si es normal.</p>
+      {pedirProducto && (
+        <div className="campo">
+          <label htmlFor="que-producto">¿Qué producto es?</label>
+          <input
+            id="que-producto"
+            className="entrada-texto"
+            autoComplete="off"
+            placeholder="Por ejemplo, robot aspirador"
+            value={producto}
+            onChange={(e) => setProducto(e.target.value.slice(0, 80))}
+          />
+        </div>
+      )}
+      <div className="campo">
+        <label htmlFor="que-precio">¿Cuánto cuesta? (en euros)</label>
+        <input
+          id="que-precio"
+          className="entrada-texto"
+          inputMode="decimal"
+          autoComplete="off"
+          placeholder="Por ejemplo, 29,99"
+          value={precio}
+          aria-invalid={error}
+          aria-describedby={error ? 'error-precio' : undefined}
+          onChange={(e) => setPrecio(e.target.value.slice(0, 15))}
+        />
+        {error && <p id="error-precio" role="alert">Escribe el precio con números, por ejemplo 29,99.</p>}
+      </div>
+      <button className="boton boton-principal" type="submit">
+        Comparar el precio
+      </button>
+    </form>
   );
 }
 

@@ -288,3 +288,21 @@ test('las versiones nuevas de la app se activan solas', async ({ request }) => {
   expect(sw).not.toContain('SKIP_WAITING');
   expect(sw).toContain('clientsClaim');
 });
+
+test('un producto de una tienda que no se deja leer recibe el mismo análisis', async ({ page }) => {
+  const problemas = vigilarConsola(page);
+  await page.route('**/api/producto', (r) => r.fulfill({ json: { estadoPagina: 'bloqueada', estadoIA: 'no_usada', datos: null } }));
+  await page.goto('/');
+  await page.getByRole('button', { name: /Comprobar algo/ }).click();
+  // Con el texto de un anuncio reenviado, no solo el enlace.
+  await page.getByLabel('Pega aquí el mensaje o el enlace').fill('Mira qué oferta, ¡últimas horas! https://hogar-ejemplo.com/p/robot-aspirador-laser-pro-9988');
+  await page.getByRole('button', { name: 'Comprobar', exact: true }).click();
+  await expect(page.locator('.apartado')).toHaveCount(7);
+  await expect(page.getByLabel('¿Qué producto es?')).toHaveValue('robot aspirador laser pro');
+  await page.getByLabel(/¿Cuánto cuesta\?/).fill('19,99');
+  await page.getByRole('button', { name: 'Comparar el precio' }).click();
+  await expect(page.getByText('90 a 900 €', { exact: true })).toBeVisible();
+  await expect(page.getByText('Precio mucho más bajo de lo normal').first()).toBeVisible();
+  await accesible(page);
+  expect(problemas).toEqual([]);
+});

@@ -58,6 +58,8 @@ export interface ContextoPagina {
   nombresSitio?: string[];
   /** Lo encontrado en sus páginas de envíos, devoluciones y aviso legal. */
   condiciones?: InformeCondiciones | null;
+  /** Lo que ha escrito la persona cuando la página no se deja leer. */
+  aMano?: { producto: string | null; precio: number | null };
 }
 
 /** Contexto a partir del informe del servidor (y de las condiciones, si se leyeron). */
@@ -365,10 +367,14 @@ export function evaluarCompra(
   }
 
   // Producto caro y muy imitado a un precio imposible.
-  const imposible = datos ? precioImposible(datos.producto, datos.precio, datos.moneda) : null;
-  if (imposible && datos?.precio != null) {
+  const precio = datos?.precio ?? contexto.aMano?.precio ?? null;
+  const moneda = datos?.precio != null ? datos.moneda : null;
+  const nombre = datos?.producto ?? datos?.tipo ?? contexto.aMano?.producto ?? null;
+  const productoBuscable = nombre ?? productoEnDireccion(enlace.destino ?? enlace.enlace);
+  const imposible = precioImposible(productoBuscable, precio, moneda);
+  if (imposible && precio !== null) {
     // En webs de segunda mano un precio bajo puede ser real: se avisa, pero sin dar rojo por sí solo.
-    const muyBajo = datos.precio < imposible.minimo / 2 && !esSegundaMano(enlace.dominio);
+    const muyBajo = precio < imposible.minimo / 2 && !esSegundaMano(enlace.dominio);
     senales.push({
       id: 'precio-imposible',
       gravedad: muyBajo ? 'alta' : 'media',
@@ -378,8 +384,6 @@ export function evaluarCompra(
   }
 
   // Precio frente a lo normal para ese tipo de producto, y productos que suelen decepcionar.
-  const nombre = datos?.producto ?? datos?.tipo ?? null;
-  const productoBuscable = nombre ?? (datos ? null : productoEnDireccion(enlace.destino ?? enlace.enlace));
   const textoProducto = normalizarProducto(datos?.tipo, productoBuscable);
   const desconocida = !tienda && !oficialMarca && !reputada;
   const conTrucos = (contexto.publicidad?.length ?? 0) > 0 || (contexto.tecnicas?.length ?? 0) > 0;
@@ -390,8 +394,8 @@ export function evaluarCompra(
     senales.push({ id: 'producto-dudoso', gravedad: desconocida && conTrucos ? 'media' : 'baja', titulo: dudoso.titulo, detalle: dudoso.detalle });
   }
 
-  const comparacion = datos ? compararPrecio(textoProducto, datos.precio, datos.moneda) : null;
-  if (comparacion && datos?.precio != null && !imposible) {
+  const comparacion = compararPrecio(textoProducto, precio, moneda);
+  if (comparacion && !imposible) {
     const normal = `Lo normal para ${comparacion.nombre} es entre ${comparacion.desde} y ${comparacion.hasta} €`;
     if (comparacion.nivel === 'muy-bajo' && !esSegundaMano(enlace.dominio)) {
       senales.push({

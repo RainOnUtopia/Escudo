@@ -229,6 +229,21 @@ export function productoDudoso(texto: string): ProductoDudoso | null {
   return d ? { id: d.id, titulo: d.titulo, detalle: d.detalle } : null;
 }
 
+/** ¿El nombre es el de un tipo de producto que conocemos? */
+export function pareceProducto(texto: string): boolean {
+  return TIPOS.some((t) => t.patron.test(texto)) || DUDOSOS.some((d) => d.patron.test(texto));
+}
+
+/** Precio escrito por la persona: «29,99», «1.299 €», «29.99». */
+export function leerPrecio(texto: string): number | null {
+  const m = texto.replace(/\s/g, '').match(/\d[\d.,]{0,12}/)?.[0];
+  if (!m) return null;
+  const decimales = m.match(/[.,](\d{1,2})$/)?.[1] ?? '';
+  const entera = (decimales ? m.slice(0, -decimales.length - 1) : m).replace(/[.,]/g, '');
+  const n = Number(`${entera || '0'}.${decimales || '0'}`);
+  return Number.isFinite(n) && n > 0 && n < 1_000_000 ? n : null;
+}
+
 /** Nombre probable del producto a partir de la dirección («/products/mini-aire-acondicionado»). */
 export function productoEnDireccion(enlace: string): string | null {
   try {
