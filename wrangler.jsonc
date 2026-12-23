@@ -20,6 +20,8 @@
   },
   // IA de Cloudflare para leer los datos de los anuncios (10.000 «neuronas» al día gratis).
   "ai": { "binding": "AI" },
+  // Identificador de la versión publicada: los resultados guardados de una versión no sirven para otra.
+  "version_metadata": { "binding": "VERSION" },
   // Dos veces al día se recompila la app para renovar las listas de webs de engaño
   // (necesita el secreto DEPLOY_HOOK_URL; sin él, la tarea no hace nada).
   "triggers": { "crons": ["23 5,17 * * *"] }

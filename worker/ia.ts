@@ -30,7 +30,7 @@ Answer only with a JSON object with exactly these keys:
 - "entrega_dias_min": minimum delivery time in days (integer)
 - "entrega_dias_max": maximum delivery time in days (integer)
 - "formas_pago": payment methods accepted, as an array using only these values: "tarjeta", "paypal", "apple_pay", "google_pay", "contrareembolso", "plazos", "transferencia", "bizum", "criptomonedas"
-- "vendedor": name of the seller or store (string)
+- "vendedor": business that sells the product, only if the page says who sells it; never the name of a customer who wrote a review (string)
 - "nota_vendedor": seller rating out of 5 (number)
 - "opiniones_producto": number of ratings or reviews of this product (integer)
 - "nota_producto": rating of this product out of 5 (number)
@@ -115,14 +115,28 @@ export function sanearRespuestaIA(bruto: unknown): DatosCompra | null {
  */
 export function soloLoQueDice(datos: DatosCompra, textoPagina: string): DatosCompra {
   const esta = (n: number | null | undefined) => (n != null && (n === 0 || apareceNumero(textoPagina, n)) ? n : null);
+  // Vendedor: solo si la página lo presenta como tal («Vendido por…»). Si no, suele ser alguien de los testimonios.
+  const vendedor = datos.vendedor && presentadoComoVendedor(textoPagina, datos.vendedor) ? datos.vendedor : null;
+  const notaVendedor = esta(datos.notaVendedor);
   return {
     ...datos,
+    vendedor,
     precio: esta(datos.precio),
     precioAnterior: esta(datos.precioAnterior),
     opinionesProducto: esta(datos.opinionesProducto),
-    notaProducto: esta(datos.notaProducto),
-    notaVendedor: esta(datos.notaVendedor),
+    // Sin vendedor, la nota que ha leído es la del producto.
+    notaProducto: esta(datos.notaProducto) ?? (vendedor ? null : notaVendedor),
+    notaVendedor: vendedor ? notaVendedor : null,
   };
+}
+
+function presentadoComoVendedor(texto: string, nombre: string): boolean {
+  const t = texto.toLowerCase();
+  const n = nombre.toLowerCase();
+  for (let i = t.indexOf(n), vistas = 0; i !== -1 && vistas < 20; i = t.indexOf(n, i + n.length), vistas++) {
+    if (/\b(vendid[oa] (y enviad[oa] )?por|vendedora?|vende|tienda|sold by|seller|store|shop)\b/.test(t.slice(Math.max(0, i - 40), i))) return true;
+  }
+  return false;
 }
 
 /** ¿Aparece el número, escrito de cualquier forma habitual? (1299,5 → «1.299,50», «1299.5», «1 299,50»…) */

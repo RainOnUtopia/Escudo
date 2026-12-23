@@ -166,9 +166,12 @@ export function combinarInforme(
 
   // Reputación: entre las webs más visitadas y con al menos 5 años de historia (fecha de alta
   // o, sin ella, copias en el archivo de Internet), sin ninguna marca de peligro.
+  // El registro .es no da la fecha y el archivo falla a menudo: en un .es muy visitado, no saberla
+  // no cuenta en contra (antes Tiendanimal o Conforama salían en rojo por esto).
   const desde = remoto.dominioCreado ?? remoto.archivadaDesde;
   const aniosHistoria = desde ? (ahora.getTime() - new Date(desde).getTime()) / (365.25 * DIA_MS) : 0;
-  const reputada = remoto.popular === true && !algunaMarca && Number.isFinite(aniosHistoria) && aniosHistoria >= 5;
+  const sinFechaEs = !desde && local.dominio.endsWith('.es');
+  const reputada = remoto.popular === true && !algunaMarca && (sinFechaEs || (Number.isFinite(aniosHistoria) && aniosHistoria >= 5));
 
   return {
     ...local,

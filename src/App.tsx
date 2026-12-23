@@ -20,6 +20,7 @@ import { Llamada } from './pantallas/Llamada';
 import { Contrasenas } from './pantallas/Contrasenas';
 import { RevisaMovil } from './pantallas/RevisaMovil';
 import { ResultadoCompra } from './pantallas/ResultadoCompra';
+import { pareceCompra } from './lib/compras/pareceCompra';
 
 const CLAVE_LETRA = 'defensa:letra-grande';
 
@@ -96,6 +97,20 @@ export default function App() {
     setPantalla(destino);
   }, []);
 
+  // Si llega una versión nueva con la app en el inicio y sin nada escrito, se abre ya la nueva.
+  // En cualquier otra pantalla no se interrumpe: se verá la próxima vez.
+  const enReposo = useRef(false);
+  enReposo.current = pantalla === 'inicio' && texto === '';
+  useEffect(() => {
+    const sw = navigator.serviceWorker as ServiceWorkerContainer | undefined;
+    if (!sw?.controller) return; // Primera visita: ya es la versión actual.
+    const alActualizar = () => {
+      if (enReposo.current) window.location.reload();
+    };
+    sw.addEventListener('controllerchange', alActualizar, { once: true });
+    return () => sw.removeEventListener('controllerchange', alActualizar);
+  }, []);
+
   // Botón «atrás» del móvil.
   useEffect(() => {
     window.history.replaceState({ pantalla }, '');
@@ -135,10 +150,11 @@ export default function App() {
     setSinListas(false);
     setAnalisis(conMensaje(principal, textoMensaje));
 
-    // Un solo enlace sin peligro evidente y un texto sin trucos: se mira la web por si
-    // es una tienda. Varios enlaces, uno peligroso o un texto sospechoso: resultado directo.
-    if (principal && locales.length === 1 && principal.veredicto !== 'rojo' && textoMensaje.senales.length === 0) {
-      await revisarEnlace(principal, { forzarCompra: false, consultarListas: true });
+    // Un solo enlace sin peligro evidente y un texto que no es una estafa clara: se mira la web
+    // por si es una tienda (también con el texto de un anuncio reenviado, tipo «¡-70 % solo hoy!»).
+    // Varios enlaces, uno peligroso o un texto de estafa: resultado directo.
+    if (principal && locales.length === 1 && principal.veredicto !== 'rojo' && textoMensaje.veredicto !== 'rojo') {
+      await revisarEnlace(principal, { forzarCompra: false, consultarListas: true, mensaje: textoMensaje });
       return;
     }
 
@@ -164,8 +180,8 @@ export default function App() {
 
     // 2 o 3 enlaces sin peligro claro (por ejemplo, un anuncio y su enlace corto de Google):
     // se lee también la página del más sospechoso por si es una tienda o un anuncio.
-    if (peor && locales.length <= 3 && peor.veredicto !== 'rojo' && textoMensaje.senales.length === 0) {
-      await revisarEnlace(peor, { forzarCompra: false, consultarListas: false, sustituir: true });
+    if (peor && locales.length <= 3 && peor.veredicto !== 'rojo' && textoMensaje.veredicto !== 'rojo') {
+      await revisarEnlace(peor, { forzarCompra: false, consultarListas: false, sustituir: true, mensaje: textoMensaje });
     }
   }
 
@@ -183,11 +199,12 @@ export default function App() {
    */
   async function revisarEnlace(
     local: AnalisisEnlace,
-    opciones: { forzarCompra: boolean; consultarListas: boolean; sustituir?: boolean },
+    opciones: { forzarCompra: boolean; consultarListas: boolean; sustituir?: boolean; mensaje?: AnalisisMensaje },
   ) {
     const id = ++consultaActual.current;
     const tienda = buscarTienda(local.dominio);
-    setAnalisis(local);
+    const conTexto = (a: AnalisisEnlace) => (opciones.mensaje ? (conMensaje(a, opciones.mensaje) ?? a) : a);
+    setAnalisis(conTexto(local));
     setCompraTienda(tienda);
     setCompraInforme(null);
     setCompraCondiciones(null);
@@ -210,14 +227,16 @@ export default function App() {
     if (id !== consultaActual.current) return;
 
     if (opciones.consultarListas) setSinListas(!remoto);
-    setAnalisis(remoto ? combinarInforme(local, remoto) : local);
+    setAnalisis(conTexto(remoto ? combinarInforme(local, remoto) : local));
     setCompraInforme(informe);
     setCompraCondiciones(condiciones);
     setCompraCargando(false);
 
     // Tienda conocida cuya página no se pudo leer: se muestra igualmente su ficha.
     const tiendaSinLeer = tienda !== undefined && informe?.estadoPagina !== 'no_es_tienda' && informe?.estadoPagina !== 'no_valida';
-    if (!opciones.forzarCompra && !paginaDeTienda && !tiendaSinLeer) sustituirPantalla('resultado');
+    // Lo mismo con cualquier tienda si la dirección es la de un producto o una compra.
+    const compraSinLeer = pareceCompra(informe?.urlFinal ?? local.enlace);
+    if (!opciones.forzarCompra && !paginaDeTienda && !tiendaSinLeer && !compraSinLeer) sustituirPantalla('resultado');
   }
 
   switch (pantalla) {

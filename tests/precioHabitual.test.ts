@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { contextoDe, evaluarCompra } from '../src/lib/compras/evaluarCompra';
 import { construirFicha } from '../src/lib/compras/ficha';
-import { compararPrecio, enlaceComparar, normalizarProducto, productoDudoso, productoEnDireccion } from '../src/lib/compras/precioHabitual';
+import { compararPrecio, enlaceComparar, normalizarProducto, productoDudoso, productoEnDireccion, leerPrecio } from '../src/lib/compras/precioHabitual';
+import { pareceCompra } from '../src/lib/compras/pareceCompra';
+import { combinarInforme } from '../src/lib/enlaces/combinarInforme';
 import type { DatosCompra, InformeProducto } from '../src/lib/compras/tipos';
 import { analizarEnlace } from '../src/lib/enlaces/analizarEnlace';
 import { apareceNumero, pagosEnTexto, sanearRespuestaIA, soloLoQueDice } from '../worker/ia';
@@ -157,10 +159,59 @@ describe('servidor: formularios de compra y números de la IA', () => {
     expect(d.opinionesProducto).toBeNull();
   });
 
+  it('un nombre de los testimonios no es el vendedor', () => {
+    const ia = sanearRespuestaIA({ producto: 'Spray', vendedor: 'Isabella from Austin', nota_vendedor: 4.3 })!;
+    const d = soloLoQueDice(ia, 'Spray 4.3 | 2,112 reviews. Isabella from Austin just bought 2 units');
+    expect([d.vendedor, d.notaVendedor, d.notaProducto]).toEqual([null, null, 4.3]);
+    const real = soloLoQueDice(sanearRespuestaIA({ producto: 'Pijama', vendedor: 'MILU', nota_vendedor: 4.4 })!, 'Pijama. Vendido por MILU (4,4)');
+    expect([real.vendedor, real.notaVendedor]).toEqual(['MILU', 4.4]);
+  });
+
+  it('precio anunciado por unidad dentro de un pack', () => {
+    expect(detectarPublicidad('Buy 2x Get 2x Free (4 Months Supply) 70% OFF $ 19.99 each')).toContain('precio-por-packs');
+    expect(detectarPublicidad('Compra 3 y llévate 3 gratis. 19,99 € cada uno')).toContain('precio-por-packs');
+    expect(detectarPublicidad('Compra online con envío gratis. Precio por unidad: 3 €')).not.toContain('precio-por-packs');
+  });
+
   it('falso cierre por jubilación; una liquidación normal, no', () => {
     expect(detectarPublicidad('Tras 40 años, nos jubilamos. Todo rebajado.')).toContain('falso-cierre');
     expect(detectarPublicidad('Liquidación de temporada en moda')).not.toContain('falso-cierre');
   });
+});
+
+describe('pareceCompra: solo por la dirección', () => {
+  it.each([
+    'https://www.manomano.es/p/calefactor-ceramico-de-500-vatios-95757984',
+    'https://tienda-ejemplo.com/products/zapatos-comodos',
+    'https://tienda-ejemplo.com/es/robot-aspirador-laser-negro-1234.html',
+    'https://ejemplo.shop/',
+    'https://cart.ejemplo.com/ap/products-order/es/',
+    'https://www.ejemplo.es/checkout?id=3',
+  ])('sí: %s', (u) => expect(pareceCompra(u)).toBe(true));
+  it.each([
+    'https://www.ejemplo.es/', 'https://periodico-ejemplo.es/noticias/los-mejores-robot-aspirador', 'https://banco-ejemplo.es/login',
+    'https://www.correos.es/es/es/herramientas/localizador/envios', 'https://ejemplo.com/blog/zapatillas-para-correr', 'https://ejemplo.com/politica/pleno-del-congreso-hoy',
+  ])('no: %s', (u) => expect(pareceCompra(u)).toBe(false));
+});
+
+describe('precio escrito a mano cuando la página no se deja leer', () => {
+  it.each([['29,99', 29.99], ['1.299 €', 1299], ['1.299,50', 1299.5], ['29.99', 29.99], ['cuesta 15 euros', 15], ['nada', null], ['0', null]])('«%s» → %s', (t, n) => {
+    expect(leerPrecio(t)).toBe(n);
+  });
+  it('se compara igual, pero no da el visto bueno a la tienda', () => {
+    const e = analizarEnlace('https://x-tienda.com/products/robot-aspirador-laser-pro')!;
+    const barato = evaluarCompra(e, null, undefined, { estadoPagina: 'bloqueada', aMano: { producto: null, precio: 19 } });
+    expect(ids(barato)).toContain('precio-muy-bajo');
+    const normal = evaluarCompra(e, null, undefined, { estadoPagina: 'bloqueada', aMano: { producto: 'robot aspirador', precio: 199 } });
+    expect(normal.comparacion?.nivel).toBe('normal');
+    expect(normal.veredicto).toBe('ambar');
+  });
+});
+
+it('un .es muy visitado sin fecha conocida no se trata como tienda desconocida', () => {
+  const remoto = { safeBrowsing: 'limpio', urlhaus: 'limpio', listas: 'limpio', popular: true, dominioCreado: null } as unknown as Parameters<typeof combinarInforme>[1];
+  expect(combinarInforme(analizarEnlace('https://www.mascotas-ejemplo.es/')!, remoto).reputada).toBe(true);
+  expect(combinarInforme(analizarEnlace('https://www.mascotas-ejemplo.com/')!, remoto).reputada).toBeUndefined();
 });
 
 it('el enlace para comparar va bien codificado', () => {

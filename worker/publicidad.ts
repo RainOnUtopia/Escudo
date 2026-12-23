@@ -60,6 +60,11 @@ const REGLAS: { id: IndicioPublicidad; patron: RegExp; minimo?: number }[] = [
     patron: /\b(fuera de la (ue|union europea)|outside (of )?the (eu|european union)|derecho (legal )?de desistimiento puede verse dificultado|pueden generar costes adicionales como aranceles|customs (duties|fees) may apply)\b/g,
   },
   {
+    // «Compra 2 y llévate 2 gratis · 19,99 € cada uno»: el total es mucho mayor.
+    id: 'precio-por-packs',
+    patron: /\b(buy|compra|lleva|llevate|pide) \d{1,2} ?x?\b[^]{0,200}?\b(each|cada un[oa]|por unidad)\b/g,
+  },
+  {
     // «Cerramos por jubilación, todo al 80 %»: historia inventada muy usada por tiendas falsas de ropa.
     id: 'falso-cierre',
     patron: /\b(cerramos (para siempre|definitivamente|nuestras puertas|por jubilacion)|cierre (definitivo|por jubilacion|por cese)|nos jubilamos|liquidacion por (cierre|jubilacion|cese)|we(['’]re| are) closing (down|our doors|forever)|store closing sale|going out of business|retirement sale)\b/g,

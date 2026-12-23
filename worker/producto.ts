@@ -23,6 +23,7 @@ import { descargarPagina, esDireccionPublica, extraerDatosEstructurados, fotoPro
 
 export interface EnvProducto {
   AI?: ServicioIA;
+  VERSION?: { id: string };
 }
 
 const CACHE_SEGUNDOS = 6 * 60 * 60;
@@ -50,7 +51,7 @@ export async function analizarProducto(
   }
   if (!esDireccionPublica(enlace)) return responder({ estadoPagina: 'no_valida', estadoIA: 'no_usada', datos: null });
 
-  const huella = await sha256(enlace.href);
+  const huella = await sha256(`${env.VERSION?.id ?? ''} ${enlace.href}`);
   const enMemoria = recuperar(huella);
   if (enMemoria) return responder(enMemoria);
   const cache = typeof caches !== 'undefined' ? caches.default : null;

@@ -46,13 +46,13 @@ const CONSEJOS: Record<IdApartado, string> = {
 
 /** Apartado de cada señal. Lo que no está aquí es del enlace: «Seguridad de la web». */
 function apartadoDe(id: string): IdApartado {
-  if (/^precio-|^publicidad-(descuento-exagerado|suscripcion)$/.test(id)) return 'precio';
+  if (/^precio-|^publicidad-(descuento-exagerado|suscripcion|precio-por-packs)$/.test(id)) return 'precio';
   if (/^(pocas-opiniones|nota-producto-baja|opiniones-sospechosas|producto-dudoso|sin-datos)$|^publicidad-(testimonios-repetidos|promesa-milagro)$/.test(id)) return 'producto';
   if (/^(tienda-|marca-pagina|varios-vendedores|nota-vendedor-baja|sin-condiciones|sin-garantias|empresa-ok|registro|sello-|telefono|oficial$|popular$|antiguedad$|archivo$|dominio-nuevo$|dominio-reciente$)/.test(id)) return 'vendedor';
   if (/^condiciones-(sin-empresa|empresa-asia|tienda-asia|nif-invalido|sin-domicilio|sello-falso|correo-gratuito|plantilla)$|^publicidad-fuera-ue$|^tecnica-dropshipping$/.test(id)) return 'vendedor';
   if (/^condiciones-|^envio-|^devolucion-/.test(id)) return 'envio';
   if (/^pago-/.test(id)) return 'pago';
-  if (/^publicidad-|^tecnica-|^(pagina|posible)-anuncio$|^enlace-afiliado$/.test(id)) return 'trucos';
+  if (/^publicidad-|^tecnica-|^mensaje-|^(pagina|posible)-anuncio$|^enlace-afiliado$/.test(id)) return 'trucos';
   return 'web';
 }
 
