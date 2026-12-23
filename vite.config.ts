@@ -65,6 +65,11 @@ export default defineConfig({
         },
       },
       workbox: {
+        // La versión nueva se activa en cuanto se descarga. Con 'script-defer' el plugin no lo
+        // pone por su cuenta, y sin esto la app se queda en la versión antigua hasta cerrarla del todo.
+        skipWaiting: true,
+        clientsClaim: true,
+        cleanupOutdatedCaches: true,
         navigateFallback: '/index.html',
         // Las consultas a la API nunca se guardan en caché del navegador.
         navigateFallbackDenylist: [/^\/api\//],

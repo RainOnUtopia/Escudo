@@ -162,9 +162,10 @@ export type IndicioPublicidad =
   | 'suscripcion'
   | 'fuera-ue'
   | 'falso-cierre'
+  | 'precio-por-packs'
   | 'redirige-a-tienda';
 
 export const INDICIOS_PUBLICIDAD: IndicioPublicidad[] = [
   'publirreportaje', 'personas-modelo', 'descuento-exagerado', 'urgencia', 'testimonios-repetidos',
-  'promesa-milagro', 'suscripcion', 'fuera-ue', 'falso-cierre', 'redirige-a-tienda',
+  'promesa-milagro', 'suscripcion', 'fuera-ue', 'falso-cierre', 'precio-por-packs', 'redirige-a-tienda',
 ];

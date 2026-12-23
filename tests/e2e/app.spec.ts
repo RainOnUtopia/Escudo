@@ -281,3 +281,10 @@ test('sin poder consultar las listas, un enlace no sale en verde', async ({ page
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('No hemos podido comprobarlo del todo');
   await accesible(page);
 });
+
+test('las versiones nuevas de la app se activan solas', async ({ request }) => {
+  const sw = await (await request.get('/sw.js')).text();
+  expect(sw).toMatch(/self\.skipWaiting\(\)[,;]/);
+  expect(sw).not.toContain('SKIP_WAITING');
+  expect(sw).toContain('clientsClaim');
+});

@@ -96,6 +96,20 @@ export default function App() {
     setPantalla(destino);
   }, []);
 
+  // Si llega una versión nueva con la app en el inicio y sin nada escrito, se abre ya la nueva.
+  // En cualquier otra pantalla no se interrumpe: se verá la próxima vez.
+  const enReposo = useRef(false);
+  enReposo.current = pantalla === 'inicio' && texto === '';
+  useEffect(() => {
+    const sw = navigator.serviceWorker as ServiceWorkerContainer | undefined;
+    if (!sw?.controller) return; // Primera visita: ya es la versión actual.
+    const alActualizar = () => {
+      if (enReposo.current) window.location.reload();
+    };
+    sw.addEventListener('controllerchange', alActualizar, { once: true });
+    return () => sw.removeEventListener('controllerchange', alActualizar);
+  }, []);
+
   // Botón «atrás» del móvil.
   useEffect(() => {
     window.history.replaceState({ pantalla }, '');

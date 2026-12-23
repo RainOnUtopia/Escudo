@@ -245,6 +245,11 @@ const SENALES_PUBLICIDAD: Record<IndicioPublicidad, Omit<Senal, 'id'>> = {
     titulo: 'Dice que cierra o que se jubila',
     detalle: 'Muchas tiendas falsas cuentan que cierran o que el dueño se jubila para justificar rebajas enormes. Suele ser una historia inventada.',
   },
+  'precio-por-packs': {
+    gravedad: 'baja',
+    titulo: 'El precio que destacan es comprando varios',
+    detalle: 'Enseñan lo que cuesta cada unidad si te llevas un pack. Mira el total que vas a pagar antes de aceptar.',
+  },
   'redirige-a-tienda': {
     gravedad: 'baja',
     titulo: 'Te manda a comprar a otra web',

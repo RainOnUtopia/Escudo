@@ -157,6 +157,20 @@ describe('servidor: formularios de compra y números de la IA', () => {
     expect(d.opinionesProducto).toBeNull();
   });
 
+  it('un nombre de los testimonios no es el vendedor', () => {
+    const ia = sanearRespuestaIA({ producto: 'Spray', vendedor: 'Isabella from Austin', nota_vendedor: 4.3 })!;
+    const d = soloLoQueDice(ia, 'Spray 4.3 | 2,112 reviews. Isabella from Austin just bought 2 units');
+    expect([d.vendedor, d.notaVendedor, d.notaProducto]).toEqual([null, null, 4.3]);
+    const real = soloLoQueDice(sanearRespuestaIA({ producto: 'Pijama', vendedor: 'MILU', nota_vendedor: 4.4 })!, 'Pijama. Vendido por MILU (4,4)');
+    expect([real.vendedor, real.notaVendedor]).toEqual(['MILU', 4.4]);
+  });
+
+  it('precio anunciado por unidad dentro de un pack', () => {
+    expect(detectarPublicidad('Buy 2x Get 2x Free (4 Months Supply) 70% OFF $ 19.99 each')).toContain('precio-por-packs');
+    expect(detectarPublicidad('Compra 3 y llévate 3 gratis. 19,99 € cada uno')).toContain('precio-por-packs');
+    expect(detectarPublicidad('Compra online con envío gratis. Precio por unidad: 3 €')).not.toContain('precio-por-packs');
+  });
+
   it('falso cierre por jubilación; una liquidación normal, no', () => {
     expect(detectarPublicidad('Tras 40 años, nos jubilamos. Todo rebajado.')).toContain('falso-cierre');
     expect(detectarPublicidad('Liquidación de temporada en moda')).not.toContain('falso-cierre');
