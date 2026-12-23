@@ -431,17 +431,31 @@ function recorrer(valor: unknown, profundidad: number): Obj | null {
   return null;
 }
 
+const MAX_METAS = 400;
+
+/** Contenido de una etiqueta meta. Recorre las etiquetas una vez, en trozos pequeños (también con HTML hostil). */
 export function meta(html: string, nombre: string): string | null {
-  const escapado = nombre.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const patrones = [
-    new RegExp(`<meta[^>]{1,500}?(?:property|name)=["']${escapado}["'][^>]{0,500}?content=["']([^"']{0,500})["']`, 'i'),
-    new RegExp(`<meta[^>]{1,500}?content=["']([^"']{0,500})["'][^>]{0,500}?(?:property|name)=["']${escapado}["']`, 'i'),
-  ];
-  for (const patron of patrones) {
-    const m = html.match(patron);
-    if (m?.[1]) return decodificarEntidades(m[1]).trim() || null;
+  const buscado = nombre.toLowerCase();
+  let vistas = 0;
+  for (let i = html.search(/<meta\b/i); i !== -1 && vistas < MAX_METAS; vistas++) {
+    const siguiente = html.indexOf('<', i + 1);
+    const fin = siguiente === -1 ? html.length : siguiente;
+    const etiqueta = html.slice(i, Math.min(fin, i + 1500));
+    if (/^<meta\b/i.test(etiqueta) && etiqueta.toLowerCase().includes(buscado)) {
+      const clave = etiqueta.match(/\s(?:property|name)\s?=\s?["']([^"']{1,100})["']/i)?.[1];
+      const valor = etiqueta.match(/\scontent\s?=\s?(?:"([^"]{0,1000})"|'([^']{0,1000})')/i);
+      const contenido = (valor?.[1] ?? valor?.[2] ?? '').slice(0, 500);
+      if (clave?.toLowerCase() === buscado && contenido) return decodificarEntidades(contenido).trim() || null;
+    }
+    i = siguienteMeta(html, fin);
   }
   return null;
+}
+
+function siguienteMeta(html: string, desde: number): number {
+  const a = html.indexOf('<meta', desde);
+  const b = html.indexOf('<META', desde);
+  return a === -1 ? b : b === -1 ? a : Math.min(a, b);
 }
 
 /* ---------- Texto visible ---------- */
