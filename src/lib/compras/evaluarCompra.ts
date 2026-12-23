@@ -14,6 +14,7 @@ import type {
   InformeProducto,
 } from './tipos';
 import { marcaEnNombres } from './marcaPagina';
+import { compararPrecio, normalizarProducto, productoDudoso, productoEnDireccion, type ComparacionPrecio } from './precioHabitual';
 import { precioImposible } from './precios';
 import type { Tienda } from './tiendas';
 
@@ -40,6 +41,10 @@ export interface EvaluacionCompra {
   datosLeidos: string[];
   /** Se trató como web reputada (muy visitada y con años de historia). */
   reputada?: boolean;
+  /** Precio de la página frente a lo normal para ese tipo de producto. */
+  comparacion: ComparacionPrecio | null;
+  /** Nombre del producto (o el que se deduce de la dirección), para buscarlo en otras tiendas. */
+  productoBuscable: string | null;
 }
 
 /** Lo que sabemos de la página además de sus datos (si se pudo leer y si es publicidad). */
@@ -235,6 +240,11 @@ const SENALES_PUBLICIDAD: Record<IndicioPublicidad, Omit<Senal, 'id'>> = {
     titulo: 'Te mete prisa',
     detalle: 'Habla de «tiempo limitado» o «últimas unidades» para que no lo pienses.',
   },
+  'falso-cierre': {
+    gravedad: 'media',
+    titulo: 'Dice que cierra o que se jubila',
+    detalle: 'Muchas tiendas falsas cuentan que cierran o que el dueño se jubila para justificar rebajas enormes. Suele ser una historia inventada.',
+  },
   'redirige-a-tienda': {
     gravedad: 'baja',
     titulo: 'Te manda a comprar a otra web',
@@ -362,6 +372,48 @@ export function evaluarCompra(
     });
   }
 
+  // Precio frente a lo normal para ese tipo de producto, y productos que suelen decepcionar.
+  const nombre = datos?.producto ?? datos?.tipo ?? null;
+  const productoBuscable = nombre ?? (datos ? null : productoEnDireccion(enlace.destino ?? enlace.enlace));
+  const textoProducto = normalizarProducto(datos?.tipo, productoBuscable);
+  const desconocida = !tienda && !oficialMarca && !reputada;
+  const conTrucos = (contexto.publicidad?.length ?? 0) > 0 || (contexto.tecnicas?.length ?? 0) > 0;
+
+  const dudoso = productoDudoso(textoProducto);
+  if (dudoso) {
+    // En una tienda normal solo se informa; en una página con trucos de venta cuenta como señal seria.
+    senales.push({ id: 'producto-dudoso', gravedad: desconocida && conTrucos ? 'media' : 'baja', titulo: dudoso.titulo, detalle: dudoso.detalle });
+  }
+
+  const comparacion = datos ? compararPrecio(textoProducto, datos.precio, datos.moneda) : null;
+  if (comparacion && datos?.precio != null && !imposible) {
+    const normal = `Lo normal para ${comparacion.nombre} es entre ${comparacion.desde} y ${comparacion.hasta} €`;
+    if (comparacion.nivel === 'muy-bajo' && !esSegundaMano(enlace.dominio)) {
+      senales.push({
+        id: 'precio-muy-bajo',
+        gravedad: desconocida ? 'media' : 'baja',
+        titulo: 'Precio mucho más bajo de lo normal',
+        detalle: `${normal}. Tan barato, puede ser de muy mala calidad, no parecerse a las fotos o no llegar nunca.`,
+      });
+    } else if (comparacion.nivel === 'alto' && desconocida) {
+      senales.push({
+        id: 'precio-alto',
+        gravedad: 'baja',
+        titulo: 'Más caro de lo normal',
+        detalle: `${normal}. Algunas webs venden a precio alto productos que en otras tiendas cuestan mucho menos.`,
+      });
+    } else if (!dudoso && (comparacion.nivel === 'normal' || comparacion.nivel === 'bajo')) {
+      comprobaciones.push({
+        id: 'precio-normal',
+        texto: comparacion.nivel === 'normal' ? `Precio dentro de lo normal. ${normal}.` : `Es barato, pero no imposible. ${normal}. Mira bien las opiniones: la calidad puede ser justa.`,
+      });
+    }
+  }
+
+  // «Antes 74,99 €, ahora 29,99 €»: con los números delante se entiende mejor.
+  const anterior = datos?.precioAnterior ?? null;
+  const rebaja = anterior !== null && datos?.precio ? Math.round((1 - datos.precio / anterior) * 100) : 0;
+
   if (tienda?.envioLejano && (datos?.entregaDiasMax ?? null) === null) {
     senales.push({
       id: 'envio-lejano',
@@ -446,7 +498,17 @@ export function evaluarCompra(
 
   for (const indicio of contexto.publicidad ?? []) {
     const senal = SENALES_PUBLICIDAD[indicio];
-    if (senal) senales.push({ id: `publicidad-${indicio}`, ...senal });
+    if (!senal) continue;
+    if (indicio === 'descuento-exagerado' && rebaja >= 50) continue; // Se dice abajo, con sus números.
+    senales.push({ id: `publicidad-${indicio}`, ...senal });
+  }
+  if (rebaja >= 50 && anterior !== null) {
+    senales.push({
+      id: 'publicidad-descuento-exagerado',
+      gravedad: 'baja',
+      titulo: `Dicen que rebajan un ${rebaja} %`,
+      detalle: `Tachan un precio de ${dinero(anterior)} €. En muchas webs ese precio nunca existió: solo sirve para que parezca una ganga.`,
+    });
   }
 
   // Tienda desconocida: para el verde hace falta alguna garantía (plazo de devolución o empresa identificada).
@@ -467,6 +529,8 @@ export function evaluarCompra(
     senales: ordenadas,
     comprobaciones,
     datosLeidos: datos ? frasesDatos(datos) : [],
+    comparacion,
+    productoBuscable,
     ...(reputada ? { reputada } : {}),
   };
 }

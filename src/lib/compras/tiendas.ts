@@ -100,6 +100,18 @@ export const TIENDAS: Tienda[] = [
     tipo: 'mixta',
     explicacion: 'Tienda europea de ropa y calzado. También vende productos de otras tiendas.',
   },
+  {
+    nombre: 'Primor',
+    dominios: ['primor.eu'],
+    tipo: 'tienda',
+    explicacion: 'Cadena española de perfumerías, con tiendas físicas en muchas ciudades.',
+  },
+  {
+    nombre: 'Druni',
+    dominios: ['druni.es'],
+    tipo: 'tienda',
+    explicacion: 'Cadena española de perfumerías, con tiendas físicas en muchas ciudades.',
+  },
 ];
 
 export function buscarTienda(dominio: string): Tienda | undefined {

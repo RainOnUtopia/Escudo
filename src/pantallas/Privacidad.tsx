@@ -55,6 +55,10 @@ export function Privacidad({ ir }: { ir: Navegar }) {
             artificial que funciona en Cloudflare, donde está alojada la app (Cloudflare Workers AI).
           </li>
           <li>
+            Los botones «Ver cuánto cuesta en otras tiendas» y «Buscar la misma foto» abren Google con el nombre o la foto del
+            producto, solo si tú los pulsas.
+          </li>
+          <li>
             Como cualquier web, el servidor recibe la dirección IP de tu conexión. Solo se usa unos minutos, en memoria, para
             evitar abusos (por ejemplo, demasiadas consultas seguidas), y no se guarda.
           </li>

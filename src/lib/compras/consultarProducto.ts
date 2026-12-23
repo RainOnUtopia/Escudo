@@ -25,7 +25,8 @@ async function pedir(ruta: string, cuerpo: unknown, tiempoMaximoMs: number): Pro
       ? datos.nombresSitio.filter((n): n is string => typeof n === 'string').map((n) => n.slice(0, 80)).slice(0, 4)
       : [];
     const opiniones = Array.isArray(datos.opiniones) ? datos.opiniones.filter((o) => INDICIOS_OPINIONES.includes(o)) : undefined;
-    return { ...(datos as InformeProducto), publicidad, nombresSitio, opiniones };
+    const imagen = typeof datos.imagen === 'string' && datos.imagen.startsWith('https://') && datos.imagen.length <= 1000 ? datos.imagen : null;
+    return { ...(datos as InformeProducto), publicidad, nombresSitio, opiniones, imagen };
   } catch {
     return null;
   }

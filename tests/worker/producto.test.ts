@@ -278,7 +278,8 @@ describe('POST /api/producto', () => {
     const informe = await r.json<InformeProducto>();
     expect(informe.estadoPagina).toBe('leida');
     expect(informe.estadoIA).toBe('ok');
-    expect(informe.datos).toMatchObject({ precio: 35, vendedor: 'MILU', formasPago: ['tarjeta', 'paypal', 'apple_pay'] });
+    expect(informe.datos).toMatchObject({ precio: 35, vendedor: 'MILU' });
+    expect(informe.datos?.formasPago).toEqual(expect.arrayContaining(['tarjeta', 'paypal', 'apple_pay']));
     const visitado = String((fetcher.mock.calls[0] as unknown[])[0]);
     expect(visitado).not.toContain('gclid');
     expect(visitado).not.toContain('utm_');

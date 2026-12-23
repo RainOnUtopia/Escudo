@@ -119,7 +119,8 @@ test('un anuncio disfrazado con su enlace corto de Google sale en rojo', async (
     .fill('lp.ratgeber-gadgets.com/fgu-adv-es-v9?rtkcid=6aee326a&rtkcmpid=6ae8ec78 https://share.google/PO6GlRNQWc3zSxyLR');
   await page.getByRole('button', { name: 'Comprobar', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mejor no compres aquí');
-  await expect(page.getByText('Es un anuncio disfrazado')).toBeVisible();
+  await expect(page.getByText('Es un anuncio disfrazado').first()).toBeVisible();
+  await expect(page.locator('.apartado')).toHaveCount(7);
   await expect(page.getByText('Se hace pasar por Google')).toBeHidden();
   await accesible(page);
   expect(problemas).toEqual([]);
@@ -162,9 +163,12 @@ test('una tienda que no acepta devoluciones y no dice quién vende sale en rojo'
   await page.getByLabel('Pega aquí el mensaje o el enlace').fill('https://lamparas-ejemplo.com/p/1');
   await page.getByRole('button', { name: 'Comprobar', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mejor no compres aquí');
-  await expect(page.getByRole('heading', { name: 'Sus condiciones' })).toBeVisible();
-  await expect(page.getByText('Devoluciones: dicen que no las aceptan')).toBeVisible();
-  await expect(page.getByText('No aceptan devoluciones', { exact: true })).toBeVisible();
+  // Resumen de motivos, precio frente a lo normal y análisis con todos sus apartados.
+  await expect(page.getByRole('heading', { name: 'Por qué no comprar aquí' })).toBeVisible();
+  await expect(page.getByText('8 a 120 €', { exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Ver cuánto cuesta en otras tiendas' })).toHaveAttribute('href', /google\.com\/search.*L%C3%A1mpara%20solar/);
+  await expect(page.locator('.apartado')).toHaveCount(7);
+  await expect(page.locator('.apartado', { hasText: 'Envío y devoluciones' }).getByText('No aceptan devoluciones', { exact: true })).toBeVisible();
   await accesible(page);
   expect(problemas).toEqual([]);
 });

@@ -45,6 +45,10 @@ export interface DatosCompra {
   /** Nota del producto sobre 5. */
   notaProducto: number | null;
   devolucionDias: number | null;
+  /** Qué tipo de producto es, en español («espray para el pelo»). */
+  tipo?: string | null;
+  /** Precio tachado («antes 74,99 €»). */
+  precioAnterior?: number | null;
 }
 
 /** Respuesta de POST /api/producto. */
@@ -69,6 +73,8 @@ export interface InformeProducto {
   nombresSitio?: string[];
   /** Opiniones del producto con aspecto de inventadas (en los datos que la página da a los buscadores). */
   opiniones?: IndicioOpiniones[];
+  /** Foto del producto, para poder buscarla en otras webs. */
+  imagen?: string | null;
 }
 
 /** Opiniones sospechosas: todas de 5 estrellas, todas del mismo día o una nota perfecta con muchas. */
@@ -155,9 +161,10 @@ export type IndicioPublicidad =
   | 'promesa-milagro'
   | 'suscripcion'
   | 'fuera-ue'
+  | 'falso-cierre'
   | 'redirige-a-tienda';
 
 export const INDICIOS_PUBLICIDAD: IndicioPublicidad[] = [
   'publirreportaje', 'personas-modelo', 'descuento-exagerado', 'urgencia', 'testimonios-repetidos',
-  'promesa-milagro', 'suscripcion', 'fuera-ue', 'redirige-a-tienda',
+  'promesa-milagro', 'suscripcion', 'fuera-ue', 'falso-cierre', 'redirige-a-tienda',
 ];

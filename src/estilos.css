@@ -450,3 +450,38 @@ html.letra-grande { font-size: 118.75%; }
   .progreso-barra span { transition: width 0.4s var(--suave); }
   .punto-revision { transition: background-color 0.2s, border-color 0.2s; }
 }
+
+/* ---------- Análisis de una compra: precio y apartados ---------- */
+.comparar-precio {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: hidden;
+  background: var(--tarjeta); border: 1px solid #e3e8f0; border-radius: var(--radio); box-shadow: var(--sombra);
+}
+.comparar-precio > div { padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; }
+.comparar-precio > div + div { border-left: 1px solid #e3e8f0; }
+.comparar-precio span { font-size: 0.95rem; color: var(--texto-tenue); }
+.comparar-precio strong { font-size: 1.375rem; line-height: 1.2; }
+.comparar-muy-bajo > div:first-child, .comparar-alto > div:first-child { background: var(--ambar-claro); }
+.comparar-muy-bajo > div:first-child span, .comparar-alto > div:first-child span { color: var(--texto-suave); }
+
+.apartado {
+  background: var(--tarjeta); border: 1px solid #e3e8f0; border-radius: var(--radio);
+  box-shadow: var(--sombra); padding: 0 16px; font-size: 1.0625rem;
+}
+.apartado summary {
+  min-height: 56px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  cursor: pointer; font-weight: 700; font-size: 1.125rem; list-style: none;
+}
+.apartado summary::-webkit-details-marker { display: none; }
+.apartado[open] { padding-bottom: 16px; }
+.apartado > ul, .apartado > p { margin-top: 12px; }
+.apartado > p { margin-bottom: 0; color: var(--texto-suave); }
+.apartado-estado { flex-shrink: 0; padding: 4px 12px; border-radius: 999px; font-size: 0.95rem; }
+.apartado-mal .apartado-estado { background: var(--rojo-medio); color: #912018; }
+.apartado-ojo .apartado-estado { background: var(--ambar-claro); color: #93370d; }
+.apartado-bien .apartado-estado { background: var(--verde-claro); color: #05603a; }
+.apartado-sin-datos .apartado-estado { background: #e9edf3; color: var(--texto-suave); }
+.apartado-datos, .apartado-puntos { margin-bottom: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; }
+.apartado-datos { gap: 4px; }
+.apartado-puntos li { display: flex; gap: 10px; }
+.apartado-puntos svg { flex-shrink: 0; margin-top: 3px; }
+.apartado-puntos span span { display: block; color: var(--texto-suave); font-size: 1rem; }

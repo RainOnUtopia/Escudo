@@ -97,3 +97,9 @@ Las tiendas sin reputación siguen igual: con las mismas señales salen en rojo 
 | 5 | La pantalla y la política de privacidad no mencionaban el seguimiento de enlaces acortados, la IA de Cloudflare, el uso de la IP para el límite de consultas, archive.org ni Confianza Online. README con «versión 0.1» y cifras viejas. | Textos actualizados y tabla de fuentes completa. |
 
 Pruebas: tipos, 318 unitarias, aciertos, build y 16 en navegador (con accesibilidad) correctas. Textos hostiles (miles de cifras, enlaces o emojis) se analizan en menos de 250 ms.
+
+## Análisis completo de compras (23-12-2026)
+
+- **Causa de los análisis cortos:** los formularios de compra de los anuncios no se reconocían como tienda (no se leían producto ni precio) y solo se mostraban 3 motivos; el resto quedaba en un desplegable. Ahora se leen, y toda compra se muestra en los mismos 7 apartados con todos los motivos.
+- **Precio habitual:** no hay una fuente de precios gratuita y oficial (Google cerró la suya; las demás son de pago o de prueba). Se usa una tabla propia orientativa y enlaces para comparar. El precio que lee la IA se descarta si no aparece en la página.
+- **Vigilancia:** se añaden Primor y Druni a las tiendas conocidas (Primor salía en rojo) y un fallo pasajero de archive.org ya no abre un aviso.

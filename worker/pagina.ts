@@ -361,8 +361,8 @@ function itemprop(html: string, nombre: string): string | null {
 }
 
 const BOTON_COMPRA =
-  /(añadir|agregar|afegir) (al carrito|a la cesta|a la bolsa|a la cistella)|comprar (ahora|ya)|add to (cart|bag|basket)|buy (it )?now|finalizar (la )?compra|ir a la caja|checkout/i;
-const PRECIO = /(\d{1,3}([.,\s]\d{3})*[.,]\d{2}|\d+)\s?(€|eur\b)|€\s?\d/i;
+  /(añadir|agregar|afegir) (al carrito|a la cesta|a la bolsa|a la cistella)|comprar (ahora|ya)|(pedir|pagar|cómpralo|compralo) ahora|(realizar|hacer|completar|finalizar|confirmar) (el |tu |mi |un )?pedido|resumen del pedido|order (now|summary)|place (your )?order|add to (cart|bag|basket)|buy (it )?now|finalizar (la )?compra|ir a la caja|checkout/i;
+const PRECIO = /(\d{1,3}([.,\s]\d{3})*[.,]\d{2}|\d+)\s?(€|eur\b)|[€$£]\s?\d/i;
 
 /**
  * ¿Es la página de un producto o de una tienda? Así solo se gasta la IA cuando
@@ -373,6 +373,26 @@ export function pareceTienda(html: string, estructurados: Partial<DatosCompra>):
   if (/product/i.test(meta(prepararHtml(html).cabeza, 'og:type') ?? '')) return true;
   const texto = htmlATexto(html, 30000);
   return BOTON_COMPRA.test(texto) && PRECIO.test(texto);
+}
+
+/** ¿Enseña algún precio? */
+export function hayPrecio(html: string): boolean {
+  return PRECIO.test(htmlATexto(html, 30000));
+}
+
+/** Foto principal del producto (dirección pública https), para buscarla en otras webs. */
+export function fotoProducto(html: string, base: URL): string | null {
+  const { cabeza, jsonLd } = prepararHtml(html);
+  const imagen = buscarProducto(jsonLd)?.image;
+  const primera = Array.isArray(imagen) ? imagen[0] : imagen;
+  const candidata = texto(esObj(primera) ? primera.url : primera) ?? meta(cabeza, 'og:image');
+  if (!candidata || candidata.length > 1000) return null;
+  try {
+    const url = new URL(candidata, base);
+    return url.protocol === 'https:' && esDireccionPublica(url) ? url.href : null;
+  } catch {
+    return null;
+  }
 }
 
 function buscarProducto(bloques: string[]): Obj | null {
@@ -411,17 +431,31 @@ function recorrer(valor: unknown, profundidad: number): Obj | null {
   return null;
 }
 
+const MAX_METAS = 400;
+
+/** Contenido de una etiqueta meta. Recorre las etiquetas una vez, en trozos pequeños (también con HTML hostil). */
 export function meta(html: string, nombre: string): string | null {
-  const escapado = nombre.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const patrones = [
-    new RegExp(`<meta[^>]{1,500}?(?:property|name)=["']${escapado}["'][^>]{0,500}?content=["']([^"']{0,500})["']`, 'i'),
-    new RegExp(`<meta[^>]{1,500}?content=["']([^"']{0,500})["'][^>]{0,500}?(?:property|name)=["']${escapado}["']`, 'i'),
-  ];
-  for (const patron of patrones) {
-    const m = html.match(patron);
-    if (m?.[1]) return decodificarEntidades(m[1]).trim() || null;
+  const buscado = nombre.toLowerCase();
+  let vistas = 0;
+  for (let i = html.search(/<meta\b/i); i !== -1 && vistas < MAX_METAS; vistas++) {
+    const siguiente = html.indexOf('<', i + 1);
+    const fin = siguiente === -1 ? html.length : siguiente;
+    const etiqueta = html.slice(i, Math.min(fin, i + 1500));
+    if (/^<meta\b/i.test(etiqueta) && etiqueta.toLowerCase().includes(buscado)) {
+      const clave = etiqueta.match(/\s(?:property|name)\s?=\s?["']([^"']{1,100})["']/i)?.[1];
+      const valor = etiqueta.match(/\scontent\s?=\s?(?:"([^"]{0,1000})"|'([^']{0,1000})')/i);
+      const contenido = (valor?.[1] ?? valor?.[2] ?? '').slice(0, 500);
+      if (clave?.toLowerCase() === buscado && contenido) return decodificarEntidades(contenido).trim() || null;
+    }
+    i = siguienteMeta(html, fin);
   }
   return null;
+}
+
+function siguienteMeta(html: string, desde: number): number {
+  const a = html.indexOf('<meta', desde);
+  const b = html.indexOf('<META', desde);
+  return a === -1 ? b : b === -1 ? a : Math.min(a, b);
 }
 
 /* ---------- Texto visible ---------- */
