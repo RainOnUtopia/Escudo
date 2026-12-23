@@ -42,7 +42,7 @@ describe('el caso de Joom', () => {
     );
     expect(r.veredicto).toBe('ambar');
     expect(r.senales.map((s) => s.id)).toEqual(['varios-vendedores', 'envio-largo', 'pocas-opiniones']);
-    expect(r.comprobaciones.map((c) => c.id)).toEqual(['tienda-conocida', 'pago-seguro']);
+    expect(r.comprobaciones.map((c) => c.id)).toEqual(['tienda-conocida', 'pago-seguro', 'precio-normal']);
     expect(r.datosLeidos).toEqual([
       'Producto: Pijama kigurumi oso',
       'Precio: 35€ más 4€ de envío',

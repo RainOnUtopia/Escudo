@@ -8,7 +8,7 @@
  * No se registra qué productos consulta nadie.
  */
 import type { InformeProducto } from '../src/lib/compras/tipos';
-import { combinarDatos, pedirDatosIA, type ServicioIA } from './ia';
+import { combinarDatos, pagosEnTexto, pedirDatosIA, soloLoQueDice, type ServicioIA } from './ia';
 import { claveCliente, error, json, LimitePeticiones, leerPeticionJson, sha256 } from './http';
 import {
   buscarPaginasCondiciones,
@@ -19,7 +19,7 @@ import {
   nombresDelSitio,
 } from './condiciones';
 import { detectarPublicidad, textoParaPublicidad } from './publicidad';
-import { descargarPagina, esDireccionPublica, extraerDatosEstructurados, htmlATexto, limpiarEnlace, opinionesSospechosas, pareceTienda } from './pagina';
+import { descargarPagina, esDireccionPublica, extraerDatosEstructurados, fotoProducto, hayPrecio, htmlATexto, limpiarEnlace, opinionesSospechosas, pareceTienda } from './pagina';
 
 export interface EnvProducto {
   AI?: ServicioIA;
@@ -85,11 +85,13 @@ export async function analizarProducto(
     selloConfianzaOnline: buscarSelloConfianza(recorte, bajo),
     nombresSitio: nombresDelSitio(pagina.html),
     opiniones: opinionesSospechosas(pagina.html),
+    imagen: fotoProducto(pagina.html, pagina.url),
   };
 
   // Si no es una tienda (una noticia, un banco, una web pública…), no se gasta la IA.
   // Las pistas de publicidad sí se devuelven: una falsa noticia que vende algo no parece tienda.
-  if (!pareceTienda(pagina.html, estructurados)) {
+  // Y si además enseña un precio, está vendiendo: se lee el producto igual que en cualquier tienda.
+  if (!pareceTienda(pagina.html, estructurados) && !(publicidad.length > 0 && hayPrecio(pagina.html))) {
     const informe: InformeProducto = { estadoPagina: 'no_es_tienda', estadoIA: 'no_usada', datos: null, ...extra };
     guardar(informe);
     return responder(informe);
@@ -98,11 +100,15 @@ export async function analizarProducto(
   let estadoIA: InformeProducto['estadoIA'] = 'no_configurada';
   let datosIA = null;
   if (env.AI) {
-    datosIA = await pedirDatosIA(env.AI, htmlATexto(pagina.html));
+    const texto = htmlATexto(pagina.html);
+    datosIA = await pedirDatosIA(env.AI, texto);
     estadoIA = datosIA ? 'ok' : 'no_disponible';
+    if (datosIA) datosIA = soloLoQueDice(datosIA, texto);
   }
 
-  const informe: InformeProducto = { estadoPagina: 'leida', estadoIA, datos: combinarDatos(estructurados, datosIA), ...extra };
+  const datosProducto = combinarDatos(estructurados, datosIA);
+  if (datosProducto) datosProducto.formasPago = [...new Set([...datosProducto.formasPago, ...pagosEnTexto(htmlATexto(pagina.html, 30000))])];
+  const informe: InformeProducto = { estadoPagina: 'leida', estadoIA, datos: datosProducto, ...extra };
 
   // Solo se guarda si la IA respondió (o no hacía falta): así un fallo puntual no se repite.
   if (estadoIA !== 'no_disponible') guardar(informe);

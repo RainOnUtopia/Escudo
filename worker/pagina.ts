@@ -361,8 +361,8 @@ function itemprop(html: string, nombre: string): string | null {
 }
 
 const BOTON_COMPRA =
-  /(añadir|agregar|afegir) (al carrito|a la cesta|a la bolsa|a la cistella)|comprar (ahora|ya)|add to (cart|bag|basket)|buy (it )?now|finalizar (la )?compra|ir a la caja|checkout/i;
-const PRECIO = /(\d{1,3}([.,\s]\d{3})*[.,]\d{2}|\d+)\s?(€|eur\b)|€\s?\d/i;
+  /(añadir|agregar|afegir) (al carrito|a la cesta|a la bolsa|a la cistella)|comprar (ahora|ya)|(pedir|pagar|cómpralo|compralo) ahora|(realizar|hacer|completar|finalizar|confirmar) (el |tu |mi |un )?pedido|resumen del pedido|order (now|summary)|place (your )?order|add to (cart|bag|basket)|buy (it )?now|finalizar (la )?compra|ir a la caja|checkout/i;
+const PRECIO = /(\d{1,3}([.,\s]\d{3})*[.,]\d{2}|\d+)\s?(€|eur\b)|[€$£]\s?\d/i;
 
 /**
  * ¿Es la página de un producto o de una tienda? Así solo se gasta la IA cuando
@@ -373,6 +373,26 @@ export function pareceTienda(html: string, estructurados: Partial<DatosCompra>):
   if (/product/i.test(meta(prepararHtml(html).cabeza, 'og:type') ?? '')) return true;
   const texto = htmlATexto(html, 30000);
   return BOTON_COMPRA.test(texto) && PRECIO.test(texto);
+}
+
+/** ¿Enseña algún precio? */
+export function hayPrecio(html: string): boolean {
+  return PRECIO.test(htmlATexto(html, 30000));
+}
+
+/** Foto principal del producto (dirección pública https), para buscarla en otras webs. */
+export function fotoProducto(html: string, base: URL): string | null {
+  const { cabeza, jsonLd } = prepararHtml(html);
+  const imagen = buscarProducto(jsonLd)?.image;
+  const primera = Array.isArray(imagen) ? imagen[0] : imagen;
+  const candidata = texto(esObj(primera) ? primera.url : primera) ?? meta(cabeza, 'og:image');
+  if (!candidata || candidata.length > 1000) return null;
+  try {
+    const url = new URL(candidata, base);
+    return url.protocol === 'https:' && esDireccionPublica(url) ? url.href : null;
+  } catch {
+    return null;
+  }
 }
 
 function buscarProducto(bloques: string[]): Obj | null {

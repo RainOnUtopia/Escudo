@@ -103,18 +103,25 @@ async function comprobar(): Promise<Comprobacion[]> {
   });
 
   await intentar('Archivo de Internet', async () => {
-    const r = await obtener('/api/comprobar', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Origin: WEB },
-      // Web .es muy antigua: el registro .es no da su fecha, así que se mira el archivo de Internet.
-      body: JSON.stringify({ enlace: 'https://www.rtve.es/' }),
-    });
-    const datos = (await r.json()) as { archivadaDesde?: string | null };
-    return {
-      nombre: 'Antigüedad de webs .es (archivo de Internet)',
-      ok: typeof datos.archivadaDesde === 'string',
-      detalle: datos.archivadaDesde ? `primera copia: ${datos.archivadaDesde.slice(0, 10)}` : 'sin respuesta del archivo',
-    };
+    const nombre = 'Antigüedad de webs .es (archivo de Internet)';
+    // Webs .es muy antiguas: el registro .es no da su fecha, así que se mira el archivo de Internet.
+    // El archivo es lento a ratos: se prueba con varias antes de dar el aviso.
+    for (const web of ['https://www.rtve.es/', 'https://www.elmundo.es/', 'https://www.ugr.es/']) {
+      const r = await obtener('/api/comprobar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: WEB },
+        body: JSON.stringify({ enlace: web }),
+      });
+      const datos = (await r.json()) as { archivadaDesde?: string | null };
+      if (datos.archivadaDesde) return { nombre, ok: true, detalle: `primera copia: ${datos.archivadaDesde.slice(0, 10)}` };
+    }
+    // ¿Es cosa nuestra o del archivo? Si tampoco responde deprisa preguntándole directamente, es suyo.
+    const directo = await fetch('https://web.archive.org/cdx/search/cdx?url=rtve.es&limit=1&output=json&fl=timestamp', { signal: AbortSignal.timeout(3500) })
+      .then((r) => r.ok)
+      .catch(() => false);
+    return directo
+      ? { nombre, ok: false, detalle: 'sin respuesta del archivo' }
+      : { nombre, ok: true, detalle: 'archive.org no responde ahora (servicio externo; se reintenta mañana)' };
   });
 
   await intentar('Avisos', async () => {
